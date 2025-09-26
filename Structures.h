@@ -11,14 +11,12 @@ struct AudioData
 
 struct AudioFile
 {
-    QString filename;
-    int channels;
-    int hz;
+    QString filepath;
     int volume;
 
     bool operator==(const AudioFile & other) const
     {
-        return filename == other.filename;
+        return filepath == other.filepath;
     }
 };
 

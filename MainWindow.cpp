@@ -46,13 +46,17 @@ MainWindow::MainWindow(QWidget *parent)
                 return;
 
             for (auto filepath: filepaths)
-                addAudioFileByFilepath(filepath);
+            {
+                addAudioWidget(filepath);
+                addAudioFile(filepath);
+            }
         });
+
 
     audioFiles = database.loadAudioFiles();
 
     for (auto& audioFile : audioFiles)
-        addAudioFileByFilename(audioFile.filename);
+        addAudioWidget(audioFile);
 
     connect(&audioPlayer, &AudioPlayer::audioEnded, [=]()
         {
@@ -75,40 +79,54 @@ void MainWindow::replayAudio()
     audioPlayer.replay();
 }
 
+void MainWindow::addAudioWidget(AudioFile & audioFile)
+{
+    // Прямо зараз функція однакова з addAudioWidget(QString), але в подальшому тут буде налаштовуватись гучність, гаряча клавіша для виклику
+    // Може я то потім перероблю і в результаті виявиться, що я тут фігнею маюсь, але най буде:)
+    auto * audioButton = new AudioButton(audioFile.filepath);
+    setAudioButton(audioButton);
+
+    audioContentLayout->addWidget(audioButton);
+}
+
+void MainWindow::addAudioWidget(QString filepath)
+{
+    auto * audioButton = new AudioButton(filepath);
+    setAudioButton(audioButton);
+
+    audioContentLayout->addWidget(audioButton);
+}
+
 void MainWindow::stopAudio()
 {
     audioPlayer.stop();
 }
 
-void MainWindow::addAudioFileByFilepath(QString filepath)
+void MainWindow::removeAudio(QString filepath)
 {
-    QFileInfo file(filepath);
+    database.removeAudioFile(filepath);
+    
+    for (auto& audioFile : audioFiles)
+        if (audioFile.filepath == filepath)
+            audioFiles.removeOne(audioFile);
+}
 
-    QString filename = file.baseName();
+void MainWindow::addAudioFile(QString filepath)
+{
+    AudioFile audioFile;
+    audioFile.filepath = filepath;
+    audioFile.volume = 100;
 
-    auto * audioButton = new AudioButton(filename);
-
-    setAudioButton(audioButton);
-
-    decoder.decodeFile(filepath);
-
-    auto audioData = decoder.getAudioData();
-    resampler.resampleAudio(audioData);
-
-    audioFiles.push_back({ filename, audioData.channels, audioData.hz, 100 });
-
-    saveRawAudio(audioData, filename);
-
-    audioContentLayout->addWidget(audioButton, 0, Qt::AlignTop);
+    audioFiles.push_back(audioFile);
 }
 
 void MainWindow::setAudioButton(AudioButton * audioButton)
 {
-    QString filename = audioButton->getFilename();
+    QString filepath = audioButton->getFilepath();
 
     connect(audioButton, &AudioButton::Remove, [=]()
         {
-            removeAudioFile(filename);
+            removeAudio(filepath);
             audioContentLayout->removeWidget(audioButton);
             audioButton->deleteLater();
         });
@@ -117,104 +135,40 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
         {
             if (isPlaying)
             {
-                if (currentAudioPlaying == filename)
+                if (currentAudioPlaying == filepath)
                 {
                     stopAudio();
                     isPlaying = false;
                 }
                 else
                 {
-                    playAudio(filename);
+                    playAudio(filepath);
                     isPlaying = true;
-                    currentAudioPlaying = filename;
+                    currentAudioPlaying = filepath;
                 }
             }
             else
             {
-                if(currentAudioPlaying == filename)
+                if(currentAudioPlaying == filepath)
                 {
                     replayAudio();
                     isPlaying = true;
                 }
                 else
                 {
-                    playAudio(filename);
+                    playAudio(filepath);
                     isPlaying = true;
-                    currentAudioPlaying = filename;
+                    currentAudioPlaying = filepath;
                 }
             }
         });
 }
 
-void MainWindow::addAudioFileByFilename(QString filename)
+
+void MainWindow::playAudio(QString filepath)
 {
-    auto * audioButton = new AudioButton(filename);
-
-    setAudioButton(audioButton);
-
-    audioContentLayout->addWidget(audioButton, 0, Qt::AlignTop);
-}
-
-void MainWindow::removeAudioFile(QString filename)
-{
-    database.removeAudioFile(filename);
-
-    for (auto& audioFile : audioFiles)
-    {
-        if (audioFile.filename == filename)
-            audioFiles.removeOne(audioFile);
-    }
-}
-
-// АААААААААААААА ЦЕ ЖАХ, АУДІОФАЙЛ 80 МЕГАБАЙТ ВАЖИТЬ
-
-void MainWindow::saveRawAudio(AudioData& data, QString filename)
-{
-    QString filepath = "Raw Audio/" + filename + ".raw";
-    QFile file(filepath);
-    file.open(QIODevice::WriteOnly);
-
-    file.write(reinterpret_cast<const char *>(data.samples.constData()), data.samples.size() * sizeof(float));
-    
-    file.close();
-}
-
-QList<float> MainWindow::loadRawAudio(QString filename)
-{
-    QString filepath = "Raw Audio/" + filename + ".raw";
-    QFile file(filepath);
-    file.open(QIODevice::ReadOnly);
-
-    auto data = file.readAll();
-    const float* temp = reinterpret_cast<const float*>(data.constData());
-    int count = data.size() / sizeof(float);
-
-    QList<float> list;
-    list.reserve(count);
-    for (int i = 0; i < count; i++)
-        list.append(temp[i]);
-
-    return list;
-}
-
-AudioFile MainWindow::getAudioFile(QString filename)
-{
-    for (auto& audioFile : audioFiles)
-        if (audioFile.filename == filename)
-            return audioFile;
-
-    return {};
-}
-
-void MainWindow::playAudio(QString filename)
-{
-    auto audioFile = getAudioFile(filename);
-
-    AudioData audioData;
-    audioData.samples = loadRawAudio(filename);
-    audioData.channels = audioFile.channels;
-    audioData.hz = audioFile.hz;
-    audioData.position = 0;
+    decoder.decodeFile(filepath);
+    auto audioData = decoder.getAudioData();
 
     audioPlayer.setAudio(audioData);
 

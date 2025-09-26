@@ -41,17 +41,10 @@ private:
 
 private slots:
     void setAudioButton(AudioButton * audioButton);
-
+    void addAudioWidget(AudioFile& audioFile); // Для аудіо, що підтягуються з бази даних
+    void addAudioWidget(QString filepath); // Для нових аудіо
     void stopAudio();
-    // Для нових аудіо, які потрібно декодувати
-    void addAudioFileByFilepath(QString filepath);
-    // Для аудіо, які вже були додані й декодовані
-    void addAudioFileByFilename(QString filename);
-    void removeAudioFile(QString filename);
-    // Доданий аудіофайл зберігається у сирому варіанті, щоб при програванні не потрібно було витрачати час на декодування
-    void saveRawAudio(AudioData& data, QString filename);
-    QList<float> loadRawAudio(QString filename);
-
-    AudioFile getAudioFile(QString filename);
+    void removeAudio(QString filepath);
+    void addAudioFile(QString filepath);
 };
 

@@ -1,14 +1,16 @@
 ﻿#include "AudioButton.h"
 
-AudioButton::AudioButton(QString filename, QWidget * parent): QWidget(parent)
+AudioButton::AudioButton(QString filepath, QWidget * parent): QWidget(parent)
 {
 	setAutoFillBackground(true);
 	setStyleSheet("{ border: 1px solid black; }");
 	auto * layout = new QHBoxLayout(this);
 
+	auto filename = getFilename(filepath);
+
 	audioName = new QLabel(filename);
 	removeAudio = new QPushButton("Видалити");
-	name = filename;
+	m_filepath = filepath;
 	//keySequenceEdit = new QKeySequenceEdit;
 
 	//auto lineEdit = keySequenceEdit->findChild<QLineEdit*>();
@@ -32,7 +34,14 @@ void AudioButton::mousePressEvent(QMouseEvent * event)
 	QWidget::mousePressEvent(event);
 }
 
-QString AudioButton::getFilename()
+QString AudioButton::getFilename(QString filepath)
 {
-	return name;
+	QFileInfo fileinfo(filepath);
+
+	return fileinfo.baseName();
+}
+
+QString AudioButton::getFilepath()
+{
+	return m_filepath;
 }
