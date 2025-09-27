@@ -12,7 +12,7 @@ void Resampler::resampleAudio(AudioData & data)
 	if (data.hz == supportedHz)
 		return;
 
-	double ratio = supportedHz / data.hz;
+	double ratio = double(supportedHz) / data.hz;
 	QList<float> out;
 	out.resize(data.samples.size() * ratio + 1);
 

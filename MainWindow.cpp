@@ -170,6 +170,8 @@ void MainWindow::playAudio(QString filepath)
     decoder.decodeFile(filepath);
     auto audioData = decoder.getAudioData();
 
+    resampler.resampleAudio(audioData);
+
     audioPlayer.setAudio(audioData);
 
     audioPlayer.play();
