@@ -17,7 +17,7 @@ public slots:
 	void saveAudioFiles(QList<AudioFile>& audioFiles);
 	QList<AudioFile> loadAudioFiles();
 
-	void removeAudioFile(QString filename);
+	void removeAudioFile(QString filepath);
 
 private:
 	sqlite3 * database;

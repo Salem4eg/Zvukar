@@ -14,11 +14,11 @@ class AudioButton : public QWidget
 	Q_OBJECT
 
 public:
-	AudioButton(QString filename, QWidget *parent = nullptr);
+	AudioButton(QString filepath, QWidget *parent = nullptr);
 	~AudioButton();
 
 public slots:
-	QString getFilename();
+	QString getFilepath();
 
 signals:
 	void Play();
@@ -31,6 +31,8 @@ private:
 	QLabel * audioName;
 	QPushButton * removeAudio;
 	//QKeySequenceEdit * keySequenceEdit;
-	QString name;
+	QString m_filepath;
+
+	QString getFilename(QString filepath);
 };
 
