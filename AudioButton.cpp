@@ -11,18 +11,19 @@ AudioButton::AudioButton(QString filepath, QWidget * parent): QWidget(parent)
 	audioName = new QLabel(filename);
 	removeAudio = new QPushButton("Видалити");
 	m_filepath = filepath;
-	//keySequenceEdit = new QKeySequenceEdit;
+	keySequenceEdit = new QKeySequenceEdit;
 
-	//auto lineEdit = keySequenceEdit->findChild<QLineEdit*>();
-	//lineEdit->setPlaceholderText("Введіть гарячу клавішу");
+	auto lineEdit = keySequenceEdit->findChild<QLineEdit*>();
+	lineEdit->setPlaceholderText("Введіть гарячу клавішу");
 
 
 	layout->addWidget(audioName, 0, Qt::AlignLeft);
 	layout->addStretch(1);
-	//layout->addWidget(keySequenceEdit, 0, Qt::AlignRight);
+	layout->addWidget(keySequenceEdit, 0, Qt::AlignRight);
 	layout->addWidget(removeAudio, 0, Qt::AlignRight);
 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
+	connect(keySequenceEdit, &QKeySequenceEdit::keySequenceChanged, this, &AudioButton::ShortcutChanged);
 }
 
 AudioButton::~AudioButton()

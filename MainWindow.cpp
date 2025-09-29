@@ -62,6 +62,8 @@ MainWindow::MainWindow(QWidget *parent)
         {
             isPlaying = false;
         });
+
+    setWindowTitle("Бард підвіконний");
 }
 
 MainWindow::~MainWindow()
@@ -162,6 +164,8 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
                 }
             }
         });
+
+
 }
 
 

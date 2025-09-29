@@ -23,6 +23,7 @@ public slots:
 signals:
 	void Play();
 	void Remove();
+	void ShortcutChanged(const QKeySequence& shortcut);
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;
@@ -30,7 +31,7 @@ protected:
 private:
 	QLabel * audioName;
 	QPushButton * removeAudio;
-	//QKeySequenceEdit * keySequenceEdit;
+	QKeySequenceEdit * keySequenceEdit;
 	QString m_filepath;
 
 	QString getFilename(QString filepath);
