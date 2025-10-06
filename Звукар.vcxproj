@@ -113,7 +113,9 @@
     <ClCompile Include="AudioButton.cpp" />
     <ClCompile Include="AudioPlayer.cpp" />
     <ClCompile Include="Database.cpp" />
+    <ClCompile Include="Hotkeys.cpp" />
     <ClCompile Include="MP3Decoder.cpp" />
+    <ClCompile Include="MyKeySequenceEdit.cpp" />
     <ClCompile Include="Resampler.cpp" />
     <ClCompile Include="SQLite\sqlite3.c" />
     <QtRcc Include="MainWindow.qrc" />
@@ -129,6 +131,8 @@
     <QtMoc Include="AudioButton.h" />
     <QtMoc Include="Database.h" />
     <QtMoc Include="Resampler.h" />
+    <QtMoc Include="Hotkeys.h" />
+    <QtMoc Include="MyKeySequenceEdit.h" />
     <ClInclude Include="SQLite\sqlite3.h" />
     <ClInclude Include="Structures.h" />
   </ItemGroup>

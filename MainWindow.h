@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <QtWidgets/QMainWindow>
+#include <QApplication>
 #include <QVBoxLayout>
 #include <QPushButton>
 #include <QScrollArea>
@@ -11,6 +12,8 @@
 #include "AudioButton.h"
 #include "Database.h"
 #include "Resampler.h"
+#include "Hotkeys.h"
+#include <QMessageBox>
 
 class MainWindow : public QMainWindow
 {
@@ -21,6 +24,8 @@ public:
     ~MainWindow();
 
 public slots:
+    void playOrStopAudio(int audioFileID);
+
     void playAudio(QString filepath);
     void resumeAudio();
     void replayAudio();
@@ -32,19 +37,22 @@ private:
     QVBoxLayout * audioContentLayout;
 
     bool isPlaying;
-    QString currentAudioPlaying;
+    int currentAudioPlayingID;
 
-    QList<AudioFile> audioFiles;
+    QHash<int, AudioFile> audioFiles;
 
     Database database;
     Resampler resampler;
+    Hotkeys hotkeys;
 
 private slots:
     void setAudioButton(AudioButton * audioButton);
     void addAudioWidget(AudioFile& audioFile); // Для аудіо, що підтягуються з бази даних
-    void addAudioWidget(QString filepath); // Для нових аудіо
+    void addAudioWidget(int audioFileID); // Для нових аудіо
     void stopAudio();
-    void removeAudio(QString filepath);
-    void addAudioFile(QString filepath);
+    void removeAudio(int audioFileID);
+    int addAudioFile(QString filepath);
+
+    void showError(QString error);
 };
 

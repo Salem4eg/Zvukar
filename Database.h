@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <exception>
+#include <QHash>
 #include "SQLite/sqlite3.h"
 #include "Structures.h"
 
@@ -14,11 +15,10 @@ public:
 	~Database();
 
 public slots:
-	void saveAudioFiles(QList<AudioFile>& audioFiles);
-	QList<AudioFile> loadAudioFiles();
+	void saveAudioFiles(QHash<int, AudioFile>& audioFiles);
+	QHash<int, AudioFile> loadAudioFiles();
 
-	void removeAudioFile(QString filepath);
-
+	void removeAudioFile(int audioFileID);
 private:
 	sqlite3 * database;
 };

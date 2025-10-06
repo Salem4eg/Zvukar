@@ -1,7 +1,7 @@
 ﻿#include "MainWindow.h"
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), decoder(parent), audioPlayer(parent), database(parent), resampler(parent), isPlaying(false)
+    : QMainWindow(parent), decoder(parent), audioPlayer(parent), database(parent), resampler(parent), hotkeys(parent), isPlaying(false)
 {
     resize(800,600);
 
@@ -15,12 +15,12 @@ MainWindow::MainWindow(QWidget *parent)
     audioContentLayout = new QVBoxLayout(audioContent);
 
     auto * settings = new QPushButton("Налаштування");
-    auto * hotkeys = new QPushButton("Заготовлені фрази");
+    auto * hotkeysButton = new QPushButton("Заготовлені фрази");
     auto * addAudioButton = new QPushButton("Додати аудіо");
 
     headerLayout->addStretch(1);
     headerLayout->addWidget(settings);
-    headerLayout->addWidget(hotkeys);
+    headerLayout->addWidget(hotkeysButton);
     headerLayout->addWidget(addAudioButton);
     headerLayout->addStretch(1);
 
@@ -47,8 +47,8 @@ MainWindow::MainWindow(QWidget *parent)
 
             for (auto filepath: filepaths)
             {
-                addAudioWidget(filepath);
-                addAudioFile(filepath);
+                int id = addAudioFile(filepath);
+                addAudioWidget(id);
             }
         });
 
@@ -63,12 +63,57 @@ MainWindow::MainWindow(QWidget *parent)
             isPlaying = false;
         });
 
+
     setWindowTitle("Бард підвіконний");
+    
+    auto hwnd = reinterpret_cast<HWND>(winId());
+    hotkeys.setHWND(hwnd);
+    qApp->installNativeEventFilter(&hotkeys);
+
+    connect(&hotkeys, &Hotkeys::Activated, [=](int audioFileID)
+        {
+            playOrStopAudio(audioFileID);
+        });
+
 }
 
 MainWindow::~MainWindow()
 {
     database.saveAudioFiles(audioFiles);
+}
+
+void MainWindow::playOrStopAudio(int audioFileID)
+{
+    QString filepath = audioFiles[audioFileID].filepath;
+
+    if (isPlaying)
+    {
+        if (currentAudioPlayingID = audioFileID)
+        {
+            stopAudio();
+            isPlaying = false;
+        }
+        else
+        {
+            playAudio(filepath);
+            isPlaying = true;
+            currentAudioPlayingID = audioFileID;
+        }
+    }
+    else
+    {
+        if (currentAudioPlayingID = audioFileID)
+        {
+            replayAudio();
+            isPlaying = true;
+        }
+        else
+        {
+            playAudio(filepath);
+            isPlaying = true;
+            currentAudioPlayingID = audioFileID;
+        }
+    }
 }
 
 void MainWindow::resumeAudio()
@@ -85,15 +130,15 @@ void MainWindow::addAudioWidget(AudioFile & audioFile)
 {
     // Прямо зараз функція однакова з addAudioWidget(QString), але в подальшому тут буде налаштовуватись гучність, гаряча клавіша для виклику
     // Може я то потім перероблю і в результаті виявиться, що я тут фігнею маюсь, але най буде:)
-    auto * audioButton = new AudioButton(audioFile.filepath);
+    auto * audioButton = new AudioButton(audioFile.filepath, audioFile.id);
     setAudioButton(audioButton);
 
     audioContentLayout->addWidget(audioButton);
 }
 
-void MainWindow::addAudioWidget(QString filepath)
+void MainWindow::addAudioWidget(int audioFileID)
 {
-    auto * audioButton = new AudioButton(filepath);
+    auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID);
     setAudioButton(audioButton);
 
     audioContentLayout->addWidget(audioButton);
@@ -104,68 +149,61 @@ void MainWindow::stopAudio()
     audioPlayer.stop();
 }
 
-void MainWindow::removeAudio(QString filepath)
+void MainWindow::removeAudio(int audioFileID)
 {
-    database.removeAudioFile(filepath);
+    database.removeAudioFile(audioFileID);
     
-    for (auto& audioFile : audioFiles)
-        if (audioFile.filepath == filepath)
-            audioFiles.removeOne(audioFile);
+    audioFiles.remove(audioFileID);
 }
 
-void MainWindow::addAudioFile(QString filepath)
+int MainWindow::addAudioFile(QString filepath)
 {
     AudioFile audioFile;
     audioFile.filepath = filepath;
     audioFile.volume = 100;
+    if (audioFiles.isEmpty())
+        audioFile.id = 0;
+    else
+        audioFile.id = audioFiles.end().key() + 1; // Можливо, нормально рішення, де нове ID це останнє ID + 1 (якщо кінець гешмапи покаже справді найбільше ID)
 
-    audioFiles.push_back(audioFile);
+    audioFiles.insert(audioFile.id, audioFile);
+
+    return audioFile.id;
+}
+
+void MainWindow::showError(QString error)
+{
+    QMessageBox::critical(this, "Ой-ой, халепа!", error);
 }
 
 void MainWindow::setAudioButton(AudioButton * audioButton)
 {
-    QString filepath = audioButton->getFilepath();
+    int audioFileID = audioButton->getAudioFileID();
 
     connect(audioButton, &AudioButton::Remove, [=]()
         {
-            removeAudio(filepath);
+            removeAudio(audioFileID);
             audioContentLayout->removeWidget(audioButton);
             audioButton->deleteLater();
         });
 
     connect(audioButton, &AudioButton::Play, [=]()
         {
-            if (isPlaying)
-            {
-                if (currentAudioPlaying == filepath)
-                {
-                    stopAudio();
-                    isPlaying = false;
-                }
-                else
-                {
-                    playAudio(filepath);
-                    isPlaying = true;
-                    currentAudioPlaying = filepath;
-                }
-            }
-            else
-            {
-                if(currentAudioPlaying == filepath)
-                {
-                    replayAudio();
-                    isPlaying = true;
-                }
-                else
-                {
-                    playAudio(filepath);
-                    isPlaying = true;
-                    currentAudioPlaying = filepath;
-                }
-            }
+            playOrStopAudio(audioFileID);
         });
 
-
+    connect(audioButton, &AudioButton::ShortcutChanged, [=](const Shortcut& shortcut)
+        {
+            try
+            {
+                hotkeys.registerHotKey(shortcut, audioFileID);
+            }
+            catch (std::runtime_error error)
+            {
+                showError(error.what());
+                return;
+            }
+        });
 }
 
 

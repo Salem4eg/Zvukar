@@ -55,6 +55,12 @@
     <ClCompile Include="Resampler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Hotkeys.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="MyKeySequenceEdit.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <QtMoc Include="MP3Decoder.h">
@@ -70,6 +76,12 @@
       <Filter>Header Files</Filter>
     </QtMoc>
     <QtMoc Include="Resampler.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="Hotkeys.h">
+      <Filter>Header Files</Filter>
+    </QtMoc>
+    <QtMoc Include="MyKeySequenceEdit.h">
       <Filter>Header Files</Filter>
     </QtMoc>
   </ItemGroup>

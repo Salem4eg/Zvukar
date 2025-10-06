@@ -1,6 +1,6 @@
 ﻿#include "AudioButton.h"
 
-AudioButton::AudioButton(QString filepath, QWidget * parent): QWidget(parent)
+AudioButton::AudioButton(QString filepath, int fileID, QWidget * parent): QWidget(parent)
 {
 	setAutoFillBackground(true);
 	setStyleSheet("{ border: 1px solid black; }");
@@ -10,11 +10,8 @@ AudioButton::AudioButton(QString filepath, QWidget * parent): QWidget(parent)
 
 	audioName = new QLabel(filename);
 	removeAudio = new QPushButton("Видалити");
-	m_filepath = filepath;
-	keySequenceEdit = new QKeySequenceEdit;
-
-	auto lineEdit = keySequenceEdit->findChild<QLineEdit*>();
-	lineEdit->setPlaceholderText("Введіть гарячу клавішу");
+	audioFileID = fileID;
+	keySequenceEdit = new MyKeySequenceEdit;
 
 
 	layout->addWidget(audioName, 0, Qt::AlignLeft);
@@ -23,11 +20,19 @@ AudioButton::AudioButton(QString filepath, QWidget * parent): QWidget(parent)
 	layout->addWidget(removeAudio, 0, Qt::AlignRight);
 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
-	connect(keySequenceEdit, &QKeySequenceEdit::keySequenceChanged, this, &AudioButton::ShortcutChanged);
+	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, this, &AudioButton::ShortcutChanged);
 }
 
 AudioButton::~AudioButton()
 {}
+
+void AudioButton::setKeySequence(QKeySequence sequence)
+{
+	if (sequence.isEmpty())
+		keySequenceEdit->clear();
+	else
+		keySequenceEdit->setKeySequence(sequence);
+}
 
 void AudioButton::mousePressEvent(QMouseEvent * event)
 {
@@ -42,7 +47,7 @@ QString AudioButton::getFilename(QString filepath)
 	return fileinfo.baseName();
 }
 
-QString AudioButton::getFilepath()
+int AudioButton::getAudioFileID()
 {
-	return m_filepath;
+	return audioFileID;
 }

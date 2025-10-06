@@ -6,7 +6,7 @@ Database::Database(QObject *parent)
 	sqlite3_open("database.db", &database);
 
 	const char * openDatabasequery = "CREATE TABLE IF NOT EXISTS AudioFile"
-		"(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+		"(id INTEGER PRIMARY KEY,"
 		"filepath TEXT UNIQUE, "
 		"volume INTEGER);";
 
@@ -24,17 +24,18 @@ Database::~Database()
 	sqlite3_close(database);
 }
 
-void Database::saveAudioFiles(QList<AudioFile>& audioFiles)
+void Database::saveAudioFiles(QHash<int, AudioFile>& audioFiles)
 {
-	const char * saveAudioFilesQuery = "INSERT OR REPLACE INTO AudioFile (filepath, volume) VALUES (?,?);";
+	const char * saveAudioFilesQuery = "INSERT OR REPLACE INTO AudioFile (id, filepath, volume) VALUES (?,?,?);";
 	sqlite3_stmt * statement = nullptr;
 
 	sqlite3_prepare(database, saveAudioFilesQuery, -1, &statement, nullptr);
 
-	for (auto& audioFile : audioFiles)
+	for (auto& audioFile : audioFiles.values())
 	{
-		sqlite3_bind_text(statement, 1, audioFile.filepath.toStdString().c_str(), -1, SQLITE_TRANSIENT);
-		sqlite3_bind_int(statement, 2, audioFile.volume);
+		sqlite3_bind_int(statement, 1, audioFile.id);
+		sqlite3_bind_text(statement, 2, audioFile.filepath.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+		sqlite3_bind_int(statement, 3, audioFile.volume);
 
 		sqlite3_step(statement);
 		sqlite3_reset(statement);
@@ -44,11 +45,11 @@ void Database::saveAudioFiles(QList<AudioFile>& audioFiles)
 	sqlite3_finalize(statement);
 }
 
-QList<AudioFile> Database::loadAudioFiles()
+QHash<int, AudioFile> Database::loadAudioFiles()
 {
-	QList<AudioFile> audioFiles;
+	QHash<int, AudioFile> audioFiles;
 
-	const char * loadFilesQuery = "SELECT filepath, volume FROM AudioFile;";
+	const char * loadFilesQuery = "SELECT id, filepath, volume FROM AudioFile;";
 
 	sqlite3_stmt * statement = nullptr;
 
@@ -57,10 +58,11 @@ QList<AudioFile> Database::loadAudioFiles()
 	while (sqlite3_step(statement) == SQLITE_ROW)
 	{
 		AudioFile file;
-		file.filepath = reinterpret_cast<const char *>(sqlite3_column_text(statement, 0));
-		file.volume = sqlite3_column_int(statement, 1);
+		file.id = sqlite3_column_int(statement, 0);
+		file.filepath = reinterpret_cast<const char *>(sqlite3_column_text(statement, 1));
+		file.volume = sqlite3_column_int(statement, 2);
 
-		audioFiles.push_back(file);
+		audioFiles.insert(file.id, file);
 	}
 
 	sqlite3_finalize(statement);
@@ -68,9 +70,9 @@ QList<AudioFile> Database::loadAudioFiles()
 	return audioFiles;
 }
 
-void Database::removeAudioFile(QString filepath)
+void Database::removeAudioFile(int audioFileID)
 {
-	const char * removeAudioQuery = "DELETE FROM AudioFile WHERE filepath = ?;";
+	const char * removeAudioQuery = "DELETE FROM AudioFile WHERE id = ?;";
 	sqlite3_stmt * stmt = nullptr;
 
 	if (sqlite3_prepare_v2(database, removeAudioQuery, -1, &stmt, nullptr) != SQLITE_OK)
@@ -78,7 +80,7 @@ void Database::removeAudioFile(QString filepath)
 		throw std::runtime_error("Не вдалося підготувати запит");
 	}
 
-	sqlite3_bind_text(stmt, 1, filepath.toUtf8().constData(), -1, SQLITE_TRANSIENT);
+	sqlite3_bind_int(stmt, 1, audioFileID);
 
 	if (sqlite3_step(stmt) != SQLITE_DONE)
 	{

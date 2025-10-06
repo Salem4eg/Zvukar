@@ -6,24 +6,26 @@
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QFileInfo>
-#include <QKeySequenceEdit>
+#include "MyKeySequenceEdit.h"
 #include <QLineEdit>
+#include "Structures.h"
 
 class AudioButton : public QWidget
 {
 	Q_OBJECT
 
 public:
-	AudioButton(QString filepath, QWidget *parent = nullptr);
+	AudioButton(QString filepath, int fileID, QWidget *parent = nullptr);
 	~AudioButton();
 
 public slots:
-	QString getFilepath();
+	int getAudioFileID();
+	void setKeySequence(QKeySequence sequence);
 
 signals:
 	void Play();
 	void Remove();
-	void ShortcutChanged(const QKeySequence& shortcut);
+	void ShortcutChanged(Shortcut shortcut);
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;
@@ -31,8 +33,8 @@ protected:
 private:
 	QLabel * audioName;
 	QPushButton * removeAudio;
-	QKeySequenceEdit * keySequenceEdit;
-	QString m_filepath;
+	MyKeySequenceEdit * keySequenceEdit;
+	int audioFileID;
 
 	QString getFilename(QString filepath);
 };
