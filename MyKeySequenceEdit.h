@@ -29,7 +29,6 @@ private:
 	bool isRightAlt;
 
 private slots:
-	//Qt::Key nativeToQtKey(UINT vk);
 	bool isModifier(UINT virtualKey);
 
 	//Зберігає інформацію, чи модифікатор, що був переданий, як основна клавіша, є правою клавішою
