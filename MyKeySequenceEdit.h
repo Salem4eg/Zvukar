@@ -5,6 +5,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include "Structures.h"
+#include <Windows.h>
 
 class MyKeySequenceEdit : public QKeySequenceEdit
 {
@@ -24,5 +25,15 @@ signals:
 
 private:
 	bool isKeypadModifierActive;
+	bool isRightCtrl;
+	bool isRightShift;
+	bool isRightAlt;
+
+private slots:
+	Qt::Key nativeToQtKey(UINT vk);
+	bool isModifier(UINT virtualKey);
+
+	//Зберігає інформацію, чи модифікатор, що був переданий, як основна клавіша, є правою клавішою
+	bool saveVirtualKeyIfModifier(UINT virtualKey);
 };
 

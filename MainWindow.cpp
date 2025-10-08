@@ -171,6 +171,19 @@ int MainWindow::addAudioFile(QString filepath)
     return audioFile.id;
 }
 
+void MainWindow::registerHotkey(const Shortcut& shortcut, int audioFileID)
+{
+    try
+    {
+        hotkeys.registerHotKey(shortcut, audioFileID);
+    }
+    catch (std::runtime_error error)
+    {
+        showError(error.what());
+        return;
+    }
+}
+
 void MainWindow::showError(QString error)
 {
     QMessageBox::critical(this, "Ой-ой, халепа!", error);
@@ -192,18 +205,7 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
             playOrStopAudio(audioFileID);
         });
 
-    connect(audioButton, &AudioButton::ShortcutChanged, [=](const Shortcut& shortcut)
-        {
-            try
-            {
-                hotkeys.registerHotKey(shortcut, audioFileID);
-            }
-            catch (std::runtime_error error)
-            {
-                showError(error.what());
-                return;
-            }
-        });
+    connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
 }
 
 

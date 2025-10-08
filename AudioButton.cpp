@@ -20,7 +20,10 @@ AudioButton::AudioButton(QString filepath, int fileID, QWidget * parent): QWidge
 	layout->addWidget(removeAudio, 0, Qt::AlignRight);
 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
-	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, this, &AudioButton::ShortcutChanged);
+	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, [=](const Shortcut& shortcut)
+		{
+			emit ShortcutChanged(shortcut, audioFileID);
+		});
 }
 
 AudioButton::~AudioButton()

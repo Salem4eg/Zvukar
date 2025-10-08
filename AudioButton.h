@@ -25,7 +25,7 @@ public slots:
 signals:
 	void Play();
 	void Remove();
-	void ShortcutChanged(Shortcut shortcut);
+	void ShortcutChanged(Shortcut shortcut, int audioFileID);
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;

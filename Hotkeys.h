@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include <QObject>
-#include <Windows.h>
 #include <QKeySequence>
 #include <QHash>
 #include <QAbstractNativeEventFilter>
@@ -32,8 +31,7 @@ private:
 
 
 private slots:
-	quint32 getWindowsKey(Qt::Key key, bool isKeypadKeys);
-	qint32 getWindowsModifiers(Qt::KeyboardModifiers modifiers);
 	void unregisterHotKeys();
+	bool isRightModifiers(int hotkeyID);
 };
 

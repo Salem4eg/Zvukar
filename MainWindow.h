@@ -53,6 +53,8 @@ private slots:
     void removeAudio(int audioFileID);
     int addAudioFile(QString filepath);
 
+    void registerHotkey(const Shortcut& shortcut, int audioFileID);
+
     void showError(QString error);
 };
 
