@@ -38,9 +38,9 @@ bool Hotkeys::isRightModifiers(int hotkeyID)
 {
 	auto& shortcut = hotkeys[hotkeyID];
 
-	bool isRightCtrlPressed;
-	bool isRightShiftPressed;
-	bool isRightAltPressed;
+	bool isRightCtrlPressed = false;
+	bool isRightShiftPressed = false;
+	bool isRightAltPressed = false;
 
 	SHORT keyState;
 

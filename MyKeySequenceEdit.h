@@ -1,4 +1,4 @@
-#pragma once
+п»ї#pragma once
 
 #include <QKeySequenceEdit>
 #include <QEvent>
@@ -24,16 +24,18 @@ signals:
 	void HotkeyChanged(Shortcut shortcut);
 
 private:
-	bool isKeypadModifierActive;
 	bool isRightCtrl;
 	bool isRightShift;
 	bool isRightAlt;
 
 private slots:
-	Qt::Key nativeToQtKey(UINT vk);
+	//Qt::Key nativeToQtKey(UINT vk);
 	bool isModifier(UINT virtualKey);
 
-	//Зберігає інформацію, чи модифікатор, що був переданий, як основна клавіша, є правою клавішою
-	bool saveVirtualKeyIfModifier(UINT virtualKey);
+	//Р—Р±РµСЂС–РіР°С” С–РЅС„РѕСЂРјР°С†С–СЋ, С‡Рё РјРѕРґРёС„С–РєР°С‚РѕСЂ, С‰Рѕ Р±СѓРІ РїРµСЂРµРґР°РЅРёР№, СЏРє РѕСЃРЅРѕРІРЅР° РєР»Р°РІС–С€Р°, С” РїСЂР°РІРѕСЋ РєР»Р°РІС–С€РѕСЋ
+	void saveRightKeyModifier();
+	void clearRightKeyModifiers();
+	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
+	UINT getWindowsModifiers(Qt::KeyboardModifiers modifiers);
 };
 
