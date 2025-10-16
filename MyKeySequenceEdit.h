@@ -19,6 +19,7 @@ protected:
 	void keyPressEvent(QKeyEvent * event) override;
 
 public slots:
+	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
 
 signals:
 	void HotkeyChanged(Shortcut shortcut);
@@ -34,7 +35,6 @@ private slots:
 	//Зберігає інформацію, чи модифікатор, що був переданий, як основна клавіша, є правою клавішою
 	void saveRightKeyModifier();
 	void clearRightKeyModifiers();
-	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
 	UINT getWindowsModifiers(Qt::KeyboardModifiers modifiers);
 };
 

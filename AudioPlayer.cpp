@@ -25,8 +25,6 @@ AudioPlayer::AudioPlayer(QObject *parent)
 	headphonesContext.player = this;
 	headphonesContext.streamId = 1;
 
-	// Якщо аудіо вже закінчилось, то підготовлюється новий потік
-	connect(this, &AudioPlayer::audioEnded, this, &AudioPlayer::prepareStreams);
 }
 
 AudioPlayer::~AudioPlayer()
@@ -71,8 +69,21 @@ void AudioPlayer::play()
 
 void AudioPlayer::stop()
 {
-	Pa_StopStream(microphoneStream);
-	Pa_StopStream(headphonesStream);
+	if (microphoneStream)
+	{
+		Pa_StopStream(microphoneStream);
+		while (Pa_IsStreamActive(microphoneStream))
+			Pa_Sleep(5);
+
+		Pa_SetStreamFinishedCallback(microphoneStream, nullptr);
+	}
+
+	if (headphonesStream)
+	{
+		Pa_StopStream(headphonesStream);
+		while (Pa_IsStreamActive(headphonesStream))
+			Pa_Sleep(5);
+	}
 }
 
 void AudioPlayer::setCurrentFilename(std::string & filename)
@@ -226,8 +237,15 @@ void AudioPlayer::onFinishedAudio(void * streamContext)
 
 void AudioPlayer::prepareStreams()
 {
-	Pa_CloseStream(microphoneStream);
-	Pa_CloseStream(headphonesStream);
+	if (microphoneStream)
+	{
+		Pa_CloseStream(microphoneStream);
+	}
+
+	if (headphonesStream)
+	{
+		Pa_CloseStream(headphonesStream);
+	}
 
 	auto microphoneParameters = setMicrophoneStreamParameters();
 	auto headphonesParameters = setHeadphonesStreamParameters();

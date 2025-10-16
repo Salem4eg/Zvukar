@@ -6,7 +6,7 @@ Database::Database(QObject *parent)
 	sqlite3_open("database.db", &database);
 
 	const char * openDatabasequery = "CREATE TABLE IF NOT EXISTS AudioFile"
-		"(id INTEGER PRIMARY KEY,"
+		"(id INTEGER PRIMARY KEY AUTOINCREMENT,"
 		"filepath TEXT UNIQUE, "
 		"volume INTEGER);";
 
@@ -17,6 +17,22 @@ Database::Database(QObject *parent)
 
 	if (result != SQLITE_OK)
 		throw std::runtime_error(errorMessage);
+
+	const char * createShortcutTable = "CREATE TABLE IF NOT EXISTS Shortcut"
+		"(shortcutID INTEGER PRIMARY KEY,"
+		"virtualKey INTEGER,"
+		"modifiers INTEGER,"
+		"qtKey INTEGER,"
+		"qtModifiers INTEGER,"
+		"isRightCtrlPressed BOOLEAN,"
+		"isRightShiftPressed BOOLEAN,"
+		"isRightAltPressed BOOLEAN);";
+
+	result = sqlite3_exec(database, createShortcutTable, nullptr, nullptr, &errorMessage);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(errorMessage);
+
 }
 
 Database::~Database()
@@ -24,14 +40,14 @@ Database::~Database()
 	sqlite3_close(database);
 }
 
-void Database::saveAudioFiles(QHash<int, AudioFile>& audioFiles)
+void Database::saveAudioFiles(const QList<AudioFile>& audioFiles)
 {
 	const char * saveAudioFilesQuery = "INSERT OR REPLACE INTO AudioFile (id, filepath, volume) VALUES (?,?,?);";
 	sqlite3_stmt * statement = nullptr;
 
 	sqlite3_prepare(database, saveAudioFilesQuery, -1, &statement, nullptr);
 
-	for (auto& audioFile : audioFiles.values())
+	for (auto& audioFile : audioFiles)
 	{
 		sqlite3_bind_int(statement, 1, audioFile.id);
 		sqlite3_bind_text(statement, 2, audioFile.filepath.toStdString().c_str(), -1, SQLITE_TRANSIENT);
@@ -45,29 +61,114 @@ void Database::saveAudioFiles(QHash<int, AudioFile>& audioFiles)
 	sqlite3_finalize(statement);
 }
 
-QHash<int, AudioFile> Database::loadAudioFiles()
+QList<AudioFile> Database::loadAudioFiles()
 {
-	QHash<int, AudioFile> audioFiles;
+	QList<AudioFile> audioFiles;
 
 	const char * loadFilesQuery = "SELECT id, filepath, volume FROM AudioFile;";
 
 	sqlite3_stmt * statement = nullptr;
 
-	sqlite3_prepare(database, loadFilesQuery, -1, &statement, nullptr);
+	sqlite3_prepare_v2(database, loadFilesQuery, -1, &statement, nullptr);
 
 	while (sqlite3_step(statement) == SQLITE_ROW)
 	{
-		AudioFile file;
-		file.id = sqlite3_column_int(statement, 0);
-		file.filepath = reinterpret_cast<const char *>(sqlite3_column_text(statement, 1));
-		file.volume = sqlite3_column_int(statement, 2);
+		int id = sqlite3_column_int(statement, 0);
+		auto filepath = reinterpret_cast<const char *>(sqlite3_column_text(statement, 1));
+		int volume = sqlite3_column_int(statement, 2);
 
-		audioFiles.insert(file.id, file);
+		audioFiles.emplace_back(id, filepath, volume);
 	}
 
 	sqlite3_finalize(statement);
 
 	return audioFiles;
+}
+
+void Database::saveShortcuts(const QList<Shortcut>& shortcuts)
+{
+	const char * saveShortcutsQuery = 
+		"INSERT OR REPLACE INTO Shortcut "
+		"(shortcutID, virtualKey, modifiers, qtKey, qtModifiers, isRightCtrlPressed, isRightShiftPressed, isRightAltPressed)"
+		"VALUES(?, ?, ?, ?, ?, ?, ?, ?); ";
+	sqlite3_stmt * statement = nullptr;
+
+	sqlite3_prepare_v2(database, saveShortcutsQuery, -1, &statement, nullptr);
+
+	for (auto & shortcut : shortcuts)
+	{
+		sqlite3_bind_int(statement, 1, shortcut.shortcutID);
+		sqlite3_bind_int(statement, 2, shortcut.virtualKey);
+		sqlite3_bind_int(statement, 3, shortcut.modifiers);
+		sqlite3_bind_int(statement, 4, shortcut.qtKey);
+		sqlite3_bind_int(statement, 5, shortcut.qtModifiers);
+		sqlite3_bind_int(statement, 6, shortcut.isRightCtrlPressed);
+		sqlite3_bind_int(statement, 7, shortcut.isRightShiftPressed);
+		sqlite3_bind_int(statement, 8, shortcut.isRightAltPressed);
+
+		sqlite3_step(statement);
+		sqlite3_reset(statement);
+		sqlite3_clear_bindings(statement);
+	}
+
+	sqlite3_finalize(statement);
+}
+
+QList<Shortcut> Database::loadShortcuts()
+{
+	QList<Shortcut> shortcuts;
+
+	const char * loadShortcutsQuery = "SELECT * FROM Shortcut;";
+
+	sqlite3_stmt * statement = nullptr;
+
+	sqlite3_prepare(database, loadShortcutsQuery, -1, &statement, nullptr);
+
+	while (sqlite3_step(statement) == SQLITE_ROW)
+	{
+		Shortcut shortcut;
+		shortcut.shortcutID = sqlite3_column_int(statement, 0);
+		shortcut.virtualKey = sqlite3_column_int(statement, 1);
+		shortcut.modifiers = sqlite3_column_int(statement, 2);
+		shortcut.qtKey = static_cast<Qt::Key>(sqlite3_column_int(statement, 3));
+		shortcut.qtModifiers = static_cast<Qt::KeyboardModifiers>(sqlite3_column_int(statement, 4));
+		shortcut.isRightCtrlPressed = sqlite3_column_int(statement, 5) != 0;
+		shortcut.isRightShiftPressed = sqlite3_column_int(statement, 6) != 0;
+		shortcut.isRightAltPressed = sqlite3_column_int(statement, 7) != 0;
+
+		shortcuts.push_back(shortcut);
+	}
+
+	sqlite3_finalize(statement);
+
+	return shortcuts;
+}
+
+
+int Database::saveAudioFile(const AudioFile & audiofile)
+{
+	const char * saveAudioFileQuery = "INSERT INTO AudioFile (filepath, volume) VALUES (?,?);";
+	sqlite3_stmt * statement = nullptr;
+	int result = SQLITE_OK;
+
+	result = sqlite3_prepare(database, saveAudioFileQuery, -1, &statement, nullptr);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	sqlite3_bind_text(statement, 1, audiofile.filepath.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+	sqlite3_bind_int(statement, 2, audiofile.volume);
+
+	result = sqlite3_step(statement);
+
+	if (result != SQLITE_DONE)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	sqlite3_finalize(statement);
+
+	int newID = sqlite3_last_insert_rowid(database);
+
+	return newID;
 }
 
 void Database::removeAudioFile(int audioFileID)

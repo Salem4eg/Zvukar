@@ -1,8 +1,9 @@
-#pragma once
+﻿#pragma once
 #include <QList>
 #include <QKeySequence>
 #include <Windows.h>
 
+// Для PortAudio в AudioPlayer
 struct AudioData
 {
     QList<float> samples;
@@ -13,9 +14,14 @@ struct AudioData
 
 struct AudioFile
 {
+    int id;
     QString filepath;
     int volume;
-    int id;
+
+    AudioFile(int ID = 0, QString Filepath = "", int Volume = 100) : id(ID), filepath(Filepath), volume(Volume)
+    {
+
+    }
 
     bool operator==(const AudioFile & other) const
     {
@@ -35,13 +41,17 @@ struct Shortcut
 {
     UINT virtualKey;
     UINT modifiers;
+    Qt::Key qtKey;
+    Qt::KeyboardModifiers qtModifiers;
     bool isRightCtrlPressed;
     bool isRightShiftPressed;
     bool isRightAltPressed;
+    int shortcutID;
 
-    Shortcut(): virtualKey(0), modifiers(0), isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false)
+    Shortcut(): virtualKey(VK_NONAME), modifiers(0), qtKey(Qt::Key_unknown), qtModifiers(Qt::KeyboardModifier::NoModifier),
+        isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false), shortcutID(0)
     {
-
+        
     }
 
     Shortcut(UINT vk, UINT mods, bool isRightCtrl, bool isRightShift, bool isRightAlt)

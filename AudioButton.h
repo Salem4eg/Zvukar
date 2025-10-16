@@ -21,11 +21,12 @@ public:
 public slots:
 	int getAudioFileID();
 	void setKeySequence(QKeySequence sequence);
+	void setShortcut(Shortcut shortcut);
 
 signals:
 	void Play();
 	void Remove();
-	void ShortcutChanged(Shortcut shortcut, int audioFileID);
+	void ShortcutChanged(Shortcut shortcut);
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;

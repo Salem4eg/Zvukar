@@ -29,6 +29,7 @@ public slots:
     void playAudio(QString filepath);
     void resumeAudio();
     void replayAudio();
+    void removeShortcut(int audioFileID);
 
 private:
     MP3Decoder decoder;
@@ -37,6 +38,7 @@ private:
     QVBoxLayout * audioContentLayout;
 
     bool isPlaying;
+    bool isChangingToAnotherAudio;
     int currentAudioPlayingID;
 
     QHash<int, AudioFile> audioFiles;
@@ -47,14 +49,16 @@ private:
 
 private slots:
     void setAudioButton(AudioButton * audioButton);
-    void addAudioWidget(AudioFile& audioFile); // Для аудіо, що підтягуються з бази даних
-    void addAudioWidget(int audioFileID); // Для нових аудіо
+    void addAudioWidget(int audioFileID);
     void stopAudio();
     void removeAudio(int audioFileID);
+    // Повертає ідентифікатор аудіофайлу. Поверне -1 при невдалому збережені в базу даних
     int addAudioFile(QString filepath);
 
-    void registerHotkey(const Shortcut& shortcut, int audioFileID);
+    void registerHotkey(const Shortcut& shortcut);
 
     void showError(QString error);
+
+    void initializeHotkeys();
 };
 

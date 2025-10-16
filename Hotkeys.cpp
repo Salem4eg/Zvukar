@@ -25,13 +25,29 @@ bool Hotkeys::nativeEventFilter(const QByteArray & eventType, void * message, qi
 				*result = 0;
             return true;
         }
-    }
+    }\
     return false;
+}
+
+void Hotkeys::removeHotkey(int shortcutID)
+{
+	UnregisterHotKey(hwnd, shortcutID);
+	hotkeys.remove(shortcutID);
 }
 
 void Hotkeys::setHWND(HWND hw)
 {
 	hwnd = hw;
+}
+
+QList<Shortcut> Hotkeys::getHotkeys()
+{
+	return hotkeys.values();
+}
+
+Shortcut Hotkeys::getShortcut(int shortcutID)
+{
+	return hotkeys.value(shortcutID);
 }
 
 bool Hotkeys::isRightModifiers(int hotkeyID)
@@ -73,18 +89,23 @@ void Hotkeys::unregisterHotKeys()
 		UnregisterHotKey(hwnd, id);
 }
 
-void Hotkeys::registerHotKey(const Shortcut& shortcut, int AudioFileID)
+void Hotkeys::registerHotKey(const Shortcut& shortcut)
 {
-	if (hotkeys.contains(AudioFileID))
+	// У подальшому перші 2 байти hotkeyID будуть вказувати на категорію, а останні 2 байти на ідентифікатор аудіо файлу
+	int hotkeyID = shortcut.shortcutID;
+
+	if (hotkeys.contains(hotkeyID))
 	{
-		UnregisterHotKey(hwnd, AudioFileID);
-		hotkeys.remove(AudioFileID);
+		bool result = UnregisterHotKey(hwnd, hotkeyID);
+		if (!result)
+			auto str = GetLastError();
+		hotkeys.remove(hotkeyID);
 	}
 
-	bool registered = RegisterHotKey(hwnd, AudioFileID, shortcut.modifiers, shortcut.virtualKey);
+	bool registered = RegisterHotKey(hwnd, hotkeyID, shortcut.modifiers, shortcut.virtualKey);
 
 	if (registered)
-		hotkeys.insert(AudioFileID, shortcut);
+		hotkeys.insert(hotkeyID, shortcut);
 	else if (GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED)
 	{
 		// Гаряча клавіша вже зареєстрована, може треба якось про це повідомити? :/

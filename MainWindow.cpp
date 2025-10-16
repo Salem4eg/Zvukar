@@ -1,7 +1,8 @@
 ﻿#include "MainWindow.h"
 
 MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent), decoder(parent), audioPlayer(parent), database(parent), resampler(parent), hotkeys(parent), isPlaying(false)
+    : QMainWindow(parent), decoder(parent), audioPlayer(parent), database(parent), resampler(parent), hotkeys(parent), isPlaying(false), currentAudioPlayingID(-1),
+    isChangingToAnotherAudio(false)
 {
     resize(800,600);
 
@@ -15,12 +16,10 @@ MainWindow::MainWindow(QWidget *parent)
     audioContentLayout = new QVBoxLayout(audioContent);
 
     auto * settings = new QPushButton("Налаштування");
-    auto * hotkeysButton = new QPushButton("Заготовлені фрази");
     auto * addAudioButton = new QPushButton("Додати аудіо");
 
     headerLayout->addStretch(1);
     headerLayout->addWidget(settings);
-    headerLayout->addWidget(hotkeysButton);
     headerLayout->addWidget(addAudioButton);
     headerLayout->addStretch(1);
 
@@ -48,27 +47,34 @@ MainWindow::MainWindow(QWidget *parent)
             for (auto filepath: filepaths)
             {
                 int id = addAudioFile(filepath);
+                
+                if (id == -1)
+                    continue;
+
                 addAudioWidget(id);
             }
         });
 
+    // Це має бути вище за любі дії з класом Hotkeys
+    initializeHotkeys();
 
-    audioFiles = database.loadAudioFiles();
+    auto shortcuts = database.loadShortcuts();
+    for (auto& shortcut : shortcuts)
+        hotkeys.registerHotKey(shortcut);
 
-    for (auto& audioFile : audioFiles)
-        addAudioWidget(audioFile);
+    for (auto& audiofile : database.loadAudioFiles())
+    {
+        audioFiles.insert(audiofile.id, audiofile);
+        addAudioWidget(audiofile.id);
+    }
 
     connect(&audioPlayer, &AudioPlayer::audioEnded, [=]()
         {
-            isPlaying = false;
+            // Якщо аудіо завершилось, щоб одразу перейти на наступне аудіо, то прапорець знімати не можна, бо аудіо гратиме
+            if (!isChangingToAnotherAudio)
+                isPlaying = false;
         });
 
-
-    setWindowTitle("Бард підвіконний");
-    
-    auto hwnd = reinterpret_cast<HWND>(winId());
-    hotkeys.setHWND(hwnd);
-    qApp->installNativeEventFilter(&hotkeys);
 
     connect(&hotkeys, &Hotkeys::Activated, [=](int audioFileID)
         {
@@ -79,30 +85,32 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
-    database.saveAudioFiles(audioFiles);
+    database.saveAudioFiles(audioFiles.values());
+    database.saveShortcuts(hotkeys.getHotkeys());
 }
 
 void MainWindow::playOrStopAudio(int audioFileID)
 {
     QString filepath = audioFiles[audioFileID].filepath;
+    isChangingToAnotherAudio = false;
 
     if (isPlaying)
     {
-        if (currentAudioPlayingID = audioFileID)
+        if (currentAudioPlayingID == audioFileID)
         {
             stopAudio();
             isPlaying = false;
         }
-        else
+        else // Перемикання на інше аудіо, поки минуле ще грало
         {
             playAudio(filepath);
-            isPlaying = true;
+            isChangingToAnotherAudio = true;
             currentAudioPlayingID = audioFileID;
         }
     }
     else
     {
-        if (currentAudioPlayingID = audioFileID)
+        if (currentAudioPlayingID == audioFileID)
         {
             replayAudio();
             isPlaying = true;
@@ -126,20 +134,17 @@ void MainWindow::replayAudio()
     audioPlayer.replay();
 }
 
-void MainWindow::addAudioWidget(AudioFile & audioFile)
+void MainWindow::removeShortcut(int audioFileID)
 {
-    // Прямо зараз функція однакова з addAudioWidget(QString), але в подальшому тут буде налаштовуватись гучність, гаряча клавіша для виклику
-    // Може я то потім перероблю і в результаті виявиться, що я тут фігнею маюсь, але най буде:)
-    auto * audioButton = new AudioButton(audioFile.filepath, audioFile.id);
-    setAudioButton(audioButton);
-
-    audioContentLayout->addWidget(audioButton);
+    hotkeys.removeHotkey(audioFileID);
 }
 
 void MainWindow::addAudioWidget(int audioFileID)
 {
     auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID);
     setAudioButton(audioButton);
+
+
 
     audioContentLayout->addWidget(audioButton);
 }
@@ -152,7 +157,7 @@ void MainWindow::stopAudio()
 void MainWindow::removeAudio(int audioFileID)
 {
     database.removeAudioFile(audioFileID);
-    
+    removeShortcut(audioFileID);
     audioFiles.remove(audioFileID);
 }
 
@@ -161,21 +166,28 @@ int MainWindow::addAudioFile(QString filepath)
     AudioFile audioFile;
     audioFile.filepath = filepath;
     audioFile.volume = 100;
-    if (audioFiles.isEmpty())
-        audioFile.id = 0;
-    else
-        audioFile.id = audioFiles.end().key() + 1; // Можливо, нормально рішення, де нове ID це останнє ID + 1 (якщо кінець гешмапи покаже справді найбільше ID)
+
+    try
+    {
+        audioFile.id = database.saveAudioFile(audioFile);
+    }
+    catch (const std::exception & error)
+    {
+        showError(error.what());
+        return -1;
+    }
 
     audioFiles.insert(audioFile.id, audioFile);
 
     return audioFile.id;
 }
 
-void MainWindow::registerHotkey(const Shortcut& shortcut, int audioFileID)
+void MainWindow::registerHotkey(const Shortcut& shortcut)
 {
     try
     {
-        hotkeys.registerHotKey(shortcut, audioFileID);
+        // Ось тут я маю додати каталог до shortcutID
+        hotkeys.registerHotKey(shortcut);
     }
     catch (std::runtime_error error)
     {
@@ -187,6 +199,13 @@ void MainWindow::registerHotkey(const Shortcut& shortcut, int audioFileID)
 void MainWindow::showError(QString error)
 {
     QMessageBox::critical(this, "Ой-ой, халепа!", error);
+}
+
+void MainWindow::initializeHotkeys()
+{
+    auto hwnd = reinterpret_cast<HWND>(winId());
+    hotkeys.setHWND(hwnd);
+    qApp->installNativeEventFilter(&hotkeys);
 }
 
 void MainWindow::setAudioButton(AudioButton * audioButton)
@@ -206,6 +225,11 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
         });
 
     connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
+
+    auto shortcut = hotkeys.getShortcut(audioFileID);
+
+     if (shortcut.virtualKey != VK_NONAME)
+         audioButton->setShortcut(shortcut);
 }
 
 

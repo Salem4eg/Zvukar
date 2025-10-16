@@ -13,6 +13,8 @@ AudioButton::AudioButton(QString filepath, int fileID, QWidget * parent): QWidge
 	audioFileID = fileID;
 	keySequenceEdit = new MyKeySequenceEdit;
 
+	keySequenceEdit->setFixedWidth(140);
+
 
 	layout->addWidget(audioName, 0, Qt::AlignLeft);
 	layout->addStretch(1);
@@ -20,9 +22,10 @@ AudioButton::AudioButton(QString filepath, int fileID, QWidget * parent): QWidge
 	layout->addWidget(removeAudio, 0, Qt::AlignRight);
 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
-	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, [=](const Shortcut& shortcut)
+	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, [=](Shortcut shortcut)
 		{
-			emit ShortcutChanged(shortcut, audioFileID);
+			shortcut.shortcutID = audioFileID;
+			emit ShortcutChanged(shortcut);
 		});
 }
 
@@ -35,6 +38,11 @@ void AudioButton::setKeySequence(QKeySequence sequence)
 		keySequenceEdit->clear();
 	else
 		keySequenceEdit->setKeySequence(sequence);
+}
+
+void AudioButton::setShortcut(Shortcut shortcut)
+{
+	keySequenceEdit->setKeySequenceText(shortcut.qtKey, shortcut.qtModifiers);
 }
 
 void AudioButton::mousePressEvent(QMouseEvent * event)

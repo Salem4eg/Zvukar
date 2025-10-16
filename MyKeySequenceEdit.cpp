@@ -7,6 +7,7 @@ MyKeySequenceEdit::MyKeySequenceEdit(QWidget *parent)
 
 	auto lineEdit = findChild<QLineEdit *>();
 	lineEdit->setPlaceholderText("Введіть гарячу клавішу");
+    lineEdit->setAlignment(Qt::AlignCenter);
 }
 
 MyKeySequenceEdit::~MyKeySequenceEdit()
@@ -25,14 +26,24 @@ void MyKeySequenceEdit::keyPressEvent(QKeyEvent * event)
     saveRightKeyModifier();
 
 	UINT windowsModifiers = getWindowsModifiers(modifiers);
+    Qt::Key key = static_cast<Qt::Key>(event->key());
 
-	emit HotkeyChanged({ virtualKey, windowsModifiers, isRightCtrl, isRightShift, isRightAlt });
+    Shortcut shortcut;
+
+    shortcut.virtualKey = virtualKey;
+    shortcut.modifiers = windowsModifiers;
+    shortcut.qtKey = key;
+    shortcut.qtModifiers = modifiers;
+    shortcut.isRightCtrlPressed = isRightCtrl;
+    shortcut.isRightShiftPressed = isRightShift;
+    shortcut.isRightAltPressed = isRightAlt;
+
+	emit HotkeyChanged(shortcut);
 
 	// Щоб користувач випадково не міняв гарячі клавіші після їхнього встановлення
 	clearFocus();
 
 	// Для відображення обраної гарячої клавіші
-    Qt::Key key = static_cast<Qt::Key>(event->key());
 	setKeySequenceText(key, modifiers);
 
     // Очищуємо стани натиснутих клавіш

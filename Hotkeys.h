@@ -18,14 +18,18 @@ public:
 	bool nativeEventFilter(const QByteArray& eventType, void * message, qintptr * result) override;
 
 public slots:
-	void registerHotKey(const Shortcut& shortcut, int AudioFileID);
+	void registerHotKey(const Shortcut& shortcut);
+	void removeHotkey(int shortcutID);
 	void setHWND(HWND hw);
+	QList<Shortcut> getHotkeys();
+	Shortcut getShortcut(int shortcutID);
 signals:
 	void Activated(int AudioFileID);
 
 
 private:
-	// Прив'язка гарячої клавіші до ID
+	// Прив'язка гарячої клавіші до ID аудіофайлу
+	// int - це ідентифікатор по якій зареєстрована гаряча клавіша
 	QHash<int, Shortcut> hotkeys;
 	HWND hwnd;
 

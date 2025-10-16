@@ -15,8 +15,13 @@ public:
 	~Database();
 
 public slots:
-	void saveAudioFiles(QHash<int, AudioFile>& audioFiles);
-	QHash<int, AudioFile> loadAudioFiles();
+	void saveAudioFiles(const QList<AudioFile>& audioFiles);
+	QList<AudioFile> loadAudioFiles();
+	void saveShortcuts(const QList<Shortcut>& shortcuts);
+	QList<Shortcut> loadShortcuts();
+
+	// Повертає ідентифікатор при успішному результаті, або виняток при провалі
+	int saveAudioFile(const AudioFile& audiofile);
 
 	void removeAudioFile(int audioFileID);
 private:
