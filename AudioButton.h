@@ -15,7 +15,7 @@ class AudioButton : public QWidget
 	Q_OBJECT
 
 public:
-	AudioButton(QString filepath, int fileID, QWidget *parent = nullptr);
+	AudioButton(QString filepath, int fileID, int catalogue, QWidget *parent = nullptr);
 	~AudioButton();
 
 public slots:
@@ -36,7 +36,9 @@ private:
 	QPushButton * removeAudio;
 	MyKeySequenceEdit * keySequenceEdit;
 	int audioFileID;
+	int m_catalogue;
 
 	QString getFilename(QString filepath);
+	int getShortcutID();
 };
 
