@@ -22,20 +22,36 @@ public slots:
 	void removeHotkey(int shortcutID);
 	void setHWND(HWND hw);
 	QList<Shortcut> getHotkeys();
-	Shortcut getShortcut(int shortcutID);
+	void setCatalogue(int catalogue);
+	// Перевірка, чи каталог ще немає такої гарячої клавіші
+	bool isCatalogueContainsShortcut(const Shortcut& shortcut);
 signals:
 	void Activated(int AudioFileID);
 
 
 private:
-	// Прив'язка гарячої клавіші до ID аудіофайлу
-	// int - це ідентифікатор по якій зареєстрована гаряча клавіша
-	QHash<int, Shortcut> hotkeys;
-	HWND hwnd;
+	// Для реєстрації унікальних ідентифікаторів під час реєстрації гарячої клавіші
+	int newHotkeyID;
+	// Ідентифікатори гарячих клавіш
+	QHash<Shortcut, int> hotkeysID;
+	// Скільки аудіо-файлів зареєстровано під цю гарячу клавішу
+	// Потрібне для того, щоб знімати реєстрацію уже не потрібних гарячих клавіш
+	QHash<Shortcut, int> hotkeysCounter;
+	// Список каталогів, які зберігають гарячі клавіші, що зареєстровані в цьому каталозі, 
+	// та ідентифікатори аудіо-файлів на які зареєстровані гарячі клавіші
+	QList<QHash<Shortcut, int>> catalogues;
+	QList<QHash<int, Shortcut>> shortcutsByAudioFileID;
 
+	int currentCatalogue;
+
+	HWND hwnd;
 
 private slots:
 	void unregisterHotKeys();
-	bool isRightModifiers(int hotkeyID);
+	bool isRightModifiers(const Shortcut & shortcut);
+	bool isCurrentCatalogue(int shortcutID);
+	int GetCatalogueFromShortcut(int shortcutID);
+	int getAudioFileIDFromShortcut(int shortcutID);
+	void removeAudioFileFromHotkey(int audioFileID);
 };
 

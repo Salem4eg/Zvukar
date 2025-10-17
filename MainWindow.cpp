@@ -186,8 +186,15 @@ void MainWindow::registerHotkey(const Shortcut& shortcut)
 {
     try
     {
-        // Ось тут я маю додати каталог до shortcutID
-        hotkeys.registerHotKey(shortcut);
+        if (hotkeys.isCatalogueContainsShortcut(shortcut))
+        {
+            // Важливо перевіряти, чи цей каталог ще немає цієї гарячої клавіші!
+            hotkeys.registerHotKey(shortcut);
+        }
+        else
+        {
+            //Якщо не вийде зареєструвати гарячу клавішу, то потрібно очистити QKeySequenceEdit у AudioButton
+        }
     }
     catch (std::runtime_error error)
     {

@@ -46,10 +46,11 @@ struct Shortcut
     bool isRightCtrlPressed;
     bool isRightShiftPressed;
     bool isRightAltPressed;
-    int shortcutID;
+    int audioFileID;
+    int catalogue;
 
     Shortcut(): virtualKey(VK_NONAME), modifiers(0), qtKey(Qt::Key_unknown), qtModifiers(Qt::KeyboardModifier::NoModifier),
-        isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false), shortcutID(0)
+        isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false), audioFileID(0), catalogue(0)
     {
         
     }
