@@ -37,6 +37,8 @@ struct StreamContext
     int streamId;
 };
 
+
+
 struct Shortcut
 {
     UINT virtualKey;
@@ -46,11 +48,9 @@ struct Shortcut
     bool isRightCtrlPressed;
     bool isRightShiftPressed;
     bool isRightAltPressed;
-    int audioFileID;
-    int catalogue;
 
     Shortcut(): virtualKey(VK_NONAME), modifiers(0), qtKey(Qt::Key_unknown), qtModifiers(Qt::KeyboardModifier::NoModifier),
-        isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false), audioFileID(0), catalogue(0)
+        isRightCtrlPressed(false), isRightShiftPressed(false), isRightAltPressed(false)
     {
         
     }
@@ -80,3 +80,4 @@ inline uint qHash(const Shortcut & sc, uint seed = 0) noexcept
 
     return static_cast<uint>(result);
 }
+

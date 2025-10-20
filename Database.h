@@ -17,8 +17,8 @@ public:
 public slots:
 	void saveAudioFiles(const QList<AudioFile>& audioFiles);
 	QList<AudioFile> loadAudioFiles();
-	void saveShortcuts(const QList<Shortcut>& shortcuts);
-	QList<Shortcut> loadShortcuts();
+	void saveShortcuts(const QList<QHash<Shortcut, int>>& shortcuts);
+	QList<QHash<Shortcut, int>> loadShortcuts();
 
 	// Повертає ідентифікатор при успішному результаті, або виняток при провалі
 	int saveAudioFile(const AudioFile& audiofile);
@@ -26,5 +26,8 @@ public slots:
 	void removeAudioFile(int audioFileID);
 private:
 	sqlite3 * database;
+
+private:
+	void clearShortcuts();
 };
 

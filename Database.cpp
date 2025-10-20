@@ -19,7 +19,8 @@ Database::Database(QObject *parent)
 		throw std::runtime_error(errorMessage);
 
 	const char * createShortcutTable = "CREATE TABLE IF NOT EXISTS Shortcut"
-		"(shortcutID INTEGER PRIMARY KEY,"
+		"(catalogue INTEGER,"
+		"(audioFileID INTEGER,"
 		"virtualKey INTEGER,"
 		"modifiers INTEGER,"
 		"qtKey INTEGER,"
@@ -85,40 +86,51 @@ QList<AudioFile> Database::loadAudioFiles()
 	return audioFiles;
 }
 
-void Database::saveShortcuts(const QList<Shortcut>& shortcuts)
+void Database::saveShortcuts(const QList<QHash<Shortcut, int>>& shortcuts)
 {
+	clearShortcuts();
+
 	const char * saveShortcutsQuery = 
-		"INSERT OR REPLACE INTO Shortcut "
-		"(shortcutID, virtualKey, modifiers, qtKey, qtModifiers, isRightCtrlPressed, isRightShiftPressed, isRightAltPressed)"
-		"VALUES(?, ?, ?, ?, ?, ?, ?, ?); ";
+		"INSERT INTO Shortcut "
+		"(catalogue, audioFileID, virtualKey, modifiers, qtKey, qtModifiers, isRightCtrlPressed, isRightShiftPressed, isRightAltPressed)"
+		"VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?); ";
 	sqlite3_stmt * statement = nullptr;
 
 	sqlite3_prepare_v2(database, saveShortcutsQuery, -1, &statement, nullptr);
 
-	for (auto & shortcut : shortcuts)
-	{
-		sqlite3_bind_int(statement, 1, shortcut.shortcutID);
-		sqlite3_bind_int(statement, 2, shortcut.virtualKey);
-		sqlite3_bind_int(statement, 3, shortcut.modifiers);
-		sqlite3_bind_int(statement, 4, shortcut.qtKey);
-		sqlite3_bind_int(statement, 5, shortcut.qtModifiers);
-		sqlite3_bind_int(statement, 6, shortcut.isRightCtrlPressed);
-		sqlite3_bind_int(statement, 7, shortcut.isRightShiftPressed);
-		sqlite3_bind_int(statement, 8, shortcut.isRightAltPressed);
+	int catalogueIndex = 0;
 
-		sqlite3_step(statement);
-		sqlite3_reset(statement);
-		sqlite3_clear_bindings(statement);
+	for (const auto & catalogue : shortcuts)
+	{
+		for (const auto & shortcut : catalogue.keys())
+		{
+			int audioFileID = catalogue[shortcut];
+
+			sqlite3_bind_int(statement, 1, catalogueIndex);
+			sqlite3_bind_int(statement, 2, audioFileID);
+			sqlite3_bind_int(statement, 3, shortcut.virtualKey);
+			sqlite3_bind_int(statement, 4, shortcut.modifiers);
+			sqlite3_bind_int(statement, 5, shortcut.qtKey);
+			sqlite3_bind_int(statement, 6, shortcut.qtModifiers);
+			sqlite3_bind_int(statement, 7, shortcut.isRightCtrlPressed);
+			sqlite3_bind_int(statement, 8, shortcut.isRightShiftPressed);
+			sqlite3_bind_int(statement, 9, shortcut.isRightAltPressed);
+
+			sqlite3_step(statement);
+			sqlite3_reset(statement);
+			sqlite3_clear_bindings(statement);
+		}
+		catalogueIndex++;
 	}
 
 	sqlite3_finalize(statement);
 }
 
-QList<Shortcut> Database::loadShortcuts()
+QList<QHash<Shortcut, int>> Database::loadShortcuts()
 {
-	QList<Shortcut> shortcuts;
+	QList<QHash<Shortcut, int>> catalogues;
 
-	const char * loadShortcutsQuery = "SELECT * FROM Shortcut;";
+	const char * loadShortcutsQuery = "SELECT * FROM Shortcut ORDER BY catalogue ASC;";
 
 	sqlite3_stmt * statement = nullptr;
 
@@ -127,21 +139,35 @@ QList<Shortcut> Database::loadShortcuts()
 	while (sqlite3_step(statement) == SQLITE_ROW)
 	{
 		Shortcut shortcut;
-		shortcut.shortcutID = sqlite3_column_int(statement, 0);
-		shortcut.virtualKey = sqlite3_column_int(statement, 1);
-		shortcut.modifiers = sqlite3_column_int(statement, 2);
-		shortcut.qtKey = static_cast<Qt::Key>(sqlite3_column_int(statement, 3));
-		shortcut.qtModifiers = static_cast<Qt::KeyboardModifiers>(sqlite3_column_int(statement, 4));
-		shortcut.isRightCtrlPressed = sqlite3_column_int(statement, 5) != 0;
-		shortcut.isRightShiftPressed = sqlite3_column_int(statement, 6) != 0;
-		shortcut.isRightAltPressed = sqlite3_column_int(statement, 7) != 0;
 
-		shortcuts.push_back(shortcut);
+		int catalogueIndex = sqlite3_column_int(statement, 0);
+		int audioFileID = sqlite3_column_int(statement, 1);
+		shortcut.virtualKey = sqlite3_column_int(statement, 2);
+		shortcut.modifiers = sqlite3_column_int(statement, 3);
+		shortcut.qtKey = static_cast<Qt::Key>(sqlite3_column_int(statement, 4));
+		shortcut.qtModifiers = static_cast<Qt::KeyboardModifiers>(sqlite3_column_int(statement, 5));
+		shortcut.isRightCtrlPressed = sqlite3_column_int(statement, 6) != 0;
+		shortcut.isRightShiftPressed = sqlite3_column_int(statement, 7) != 0;
+		shortcut.isRightAltPressed = sqlite3_column_int(statement, 8) != 0;
+
+		// Якщо каталог уже створено
+		if (catalogues.size() < catalogueIndex)
+		{
+			catalogues[catalogueIndex].insert(shortcut, audioFileID);
+		}
+		else
+		{
+			QHash<Shortcut, int> catalogue;
+
+			catalogue.insert(shortcut, audioFileID);
+
+			catalogues.push_back(catalogue);
+		}
 	}
 
 	sqlite3_finalize(statement);
 
-	return shortcuts;
+	return catalogues;
 }
 
 
@@ -190,4 +216,11 @@ void Database::removeAudioFile(int audioFileID)
 	}
 
 	sqlite3_finalize(stmt);
+}
+
+void Database::clearShortcuts()
+{
+	const char * clearShortcutsQuery = "DELETE FROM Shortcut;";
+
+	sqlite3_exec(database, clearShortcutsQuery, nullptr, nullptr, nullptr);
 }

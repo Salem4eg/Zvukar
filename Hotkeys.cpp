@@ -38,20 +38,47 @@ bool Hotkeys::nativeEventFilter(const QByteArray & eventType, void * message, qi
     return false;
 }
 
-void Hotkeys::removeHotkey(int shortcutID)
-{
-	UnregisterHotKey(hwnd, shortcutID);
-	hotkeys.remove(shortcutID);
-}
-
 void Hotkeys::setHWND(HWND hw)
 {
 	hwnd = hw;
 }
 
-QList<Shortcut> Hotkeys::getHotkeys()
+QList<QHash<Shortcut, int>> Hotkeys::getHotkeys()
 {
-	return hotkeysID.keys();
+	return catalogues;
+}
+
+void Hotkeys::loadHotKeys(const QList<QHash<Shortcut, int>> & hotkeys)
+{
+	int catalogueIndex = 0;
+
+	for (const auto & catalogue : hotkeys)
+	{
+		for (const auto & shortcut : catalogue.keys())
+		{
+			int audioFileID = catalogue[shortcut];
+			registerHotKey(shortcut, audioFileID, catalogueIndex);
+		}
+		catalogueIndex++;
+	}
+}
+
+void Hotkeys::removeHotKey(int audioFileID, int catalogue)
+{
+	auto shortcut = shortcutsByAudioFileID[catalogue].value(audioFileID);
+
+	catalogues[catalogue].remove(shortcut);
+	shortcutsByAudioFileID[catalogue].remove(audioFileID);
+	hotkeysCounter[shortcut]--;
+
+	// Більше не залишилось аудіо-файлів, які підв'язані під цю гарячу клавішу
+	if (hotkeysCounter.value(shortcut) == 0)
+	{
+		int shortcutID = hotkeysID.value(shortcut);
+
+		UnregisterHotKey(hwnd, shortcutID);
+		hotkeysID.remove(shortcut);
+	}
 }
 
 
@@ -60,9 +87,19 @@ void Hotkeys::setCatalogue(int catalogue)
 	currentCatalogue = catalogue;
 }
 
-bool Hotkeys::isCatalogueContainsShortcut(const Shortcut & shortcut)
+bool Hotkeys::isCatalogueContainsShortcut(const Shortcut & shortcut, int catalogue)
 {
-	return catalogues[currentCatalogue].contains(shortcut);
+	return catalogues[catalogue].contains(shortcut);
+}
+
+Shortcut Hotkeys::getShortcut(int audioFileID, int catalogue)
+{
+	return shortcutsByAudioFileID[catalogue].value(audioFileID);
+}
+
+int Hotkeys::getAudioFileID(const Shortcut &shortcut, int catalogue)
+{
+	return catalogues[catalogue].value(shortcut);
 }
 
 bool Hotkeys::isRightModifiers(const Shortcut& shortcut)
@@ -96,62 +133,19 @@ bool Hotkeys::isRightModifiers(const Shortcut& shortcut)
 	return true;
 }
 
-bool Hotkeys::isCurrentCatalogue(int shortcutID)
-{
-	int shortcutCatalogue = GetCatalogueFromShortcut(shortcutID);
-
-	return currentCatalogue == shortcutCatalogue;
-}
-
-int Hotkeys::GetCatalogueFromShortcut(int shortcutID)
-{
-	int catalogue = shortcutID >> 16;
-
-	return catalogue;
-}
-
-int Hotkeys::getAudioFileIDFromShortcut(int shortcutID)
-{
-	int audioFileID = shortcutID & 0xFFFF;
-
-	return audioFileID;
-}
-
-void Hotkeys::removeAudioFileFromHotkey(int audioFileID)
-{
-	auto shortcut = shortcutsByAudioFileID[currentCatalogue].value(audioFileID);
-
-	catalogues[currentCatalogue].remove(shortcut);
-	shortcutsByAudioFileID[currentCatalogue].remove(audioFileID);
-	hotkeysCounter[shortcut]--;
-
-	// Більше не залишилось аудіо-файлів, які підв'язані під цю гарячу клавішу
-	if (hotkeysCounter.value(shortcut) == 0)
-	{
-		int shortcutID = hotkeysID.value(shortcut);
-
-		UnregisterHotKey(hwnd, shortcutID);
-		hotkeysID.remove(shortcut);
-	}
-}
-
 void Hotkeys::unregisterHotKeys()
 {
 	for (int id : hotkeysID.values())
 		UnregisterHotKey(hwnd, id);
 }
 
-void Hotkeys::registerHotKey(const Shortcut& shortcut)
+void Hotkeys::registerHotKey(const Shortcut& shortcut, int audioFileID, int catalogue)
 {
-	// Перевіряти, чи аудіо вже зареєстрований на якусь гарячу клавішу
-	// Якщо зареєстрована гаряча клавіша, то треба забрати реєстрацію цієї гарячої клавіші на аудіо-файл
-	// Також, перевірити, чи гаряча клавіша на щось ще зареєстрована, якщо ні, то отримувати сповіщення про гарячу клавішу цю не треба
-
-	if (shortcutsByAudioFileID.contains(shortcut.audioFileID))
-		removeAudioFileFromHotkey(shortcut.audioFileID);
+	if (shortcutsByAudioFileID[catalogue].contains(audioFileID))
+		removeHotKey(audioFileID, catalogue);
 
 	bool registered;
-	// Також, можна перевіряти чи гаряча клавіша взагалі вже була зареєстрована, щоб даром не реєструвати її
+	// Перевірка чи гаряча клавіша взагалі вже була зареєстрована в ОС, щоб даром не пробувати реєструвати її
 	if (hotkeysCounter.value(shortcut) == 0)
 	{
 		registered = RegisterHotKey(hwnd, newHotkeyID, shortcut.modifiers, shortcut.virtualKey);
@@ -164,36 +158,6 @@ void Hotkeys::registerHotKey(const Shortcut& shortcut)
 	}
 
 	hotkeysCounter[shortcut]++;
-	catalogues[currentCatalogue].insert(shortcut, shortcut.audioFileID);
-	shortcutsByAudioFileID[currentCatalogue].insert(shortcut.audioFileID, shortcut);
-
-
-
-
-
-
-
-
-
-	//if (hotkeys.contains(hotkeyID))
-	//{
-	//	bool result = UnregisterHotKey(hwnd, hotkeyID);
-	//	if (!result)
-	//		auto str = GetLastError();
-	//	hotkeys.remove(hotkeyID);
-	//}
-
-
-	//bool registered = RegisterHotKey(hwnd, hotkeyID, shortcut.modifiers, shortcut.virtualKey);
-
-	//if (registered)
-	//	hotkeys.insert(hotkeyID, shortcut);
-	//else if (GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED)
-	//{
-	//	// Гаряча клавіша вже зареєстрована, може треба якось про це повідомити? :/
-	//}
-	//else  
-	//{
-	//	throw std::runtime_error("Не вдалось зареєструвати гарячу клавішу, код:" + GetLastError());
-	//}
+	catalogues[catalogue].insert(shortcut, audioFileID);
+	shortcutsByAudioFileID[catalogue].insert(audioFileID, shortcut);
 }

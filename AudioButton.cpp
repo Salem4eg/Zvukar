@@ -1,6 +1,6 @@
 ﻿#include "AudioButton.h"
 
-AudioButton::AudioButton(QString filepath, int fileID, int catalogue, QWidget * parent): QWidget(parent)
+AudioButton::AudioButton(QString filepath, int audioFileID, int catalogue, QWidget * parent): QWidget(parent)
 {
 	setAutoFillBackground(true);
 	setStyleSheet("{ border: 1px solid black; }");
@@ -10,7 +10,7 @@ AudioButton::AudioButton(QString filepath, int fileID, int catalogue, QWidget * 
 
 	audioName = new QLabel(filename);
 	removeAudio = new QPushButton("Видалити");
-	audioFileID = fileID;
+	m_audioFileID = audioFileID;
 	m_catalogue = catalogue;
 	keySequenceEdit = new MyKeySequenceEdit;
 
@@ -25,13 +25,17 @@ AudioButton::AudioButton(QString filepath, int fileID, int catalogue, QWidget * 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
 	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, [=](Shortcut shortcut)
 		{
-			shortcut.shortcutID = getShortcutID();
-			emit ShortcutChanged(shortcut);
+			emit ShortcutChanged(shortcut, m_audioFileID, m_catalogue);
 		});
 }
 
 AudioButton::~AudioButton()
 {}
+
+int AudioButton::getCatalogue()
+{
+	return m_catalogue;
+}
 
 void AudioButton::setKeySequence(QKeySequence sequence)
 {
@@ -59,18 +63,7 @@ QString AudioButton::getFilename(QString filepath)
 	return fileinfo.baseName();
 }
 
-// В ОС треба зареєструвати ідентифікатор гарячої клавіші. Зробивши ідентифікатор зсунувши біти каталогу та ідентифікатора аудіофайлу
-// можна буде легко розібрати, який аудіофайл треба програти (адже гарячі клавіші можуть відповідати за кілька аудіофайлів за рахунок каталогів)
-int AudioButton::getShortcutID()
-{
-	int shortcutID = 0;
-
-	shortcutID = (m_catalogue << 16) | (audioFileID & 0xFFFF);
-
-	return shortcutID;
-}
-
 int AudioButton::getAudioFileID()
 {
-	return audioFileID;
+	return m_audioFileID;
 }

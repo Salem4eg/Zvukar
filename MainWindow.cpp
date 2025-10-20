@@ -58,9 +58,8 @@ MainWindow::MainWindow(QWidget *parent)
     // Це має бути вище за любі дії з класом Hotkeys
     initializeHotkeys();
 
-    auto shortcuts = database.loadShortcuts();
-    for (auto& shortcut : shortcuts)
-        hotkeys.registerHotKey(shortcut);
+    hotkeys.loadHotKeys(database.loadShortcuts());
+    
 
     for (auto& audiofile : database.loadAudioFiles())
     {
@@ -136,16 +135,15 @@ void MainWindow::replayAudio()
 
 void MainWindow::removeShortcut(int audioFileID)
 {
-    hotkeys.removeHotkey(audioFileID);
+    hotkeys.removeHotKey(audioFileID, currentCatalogue);
 }
 
 void MainWindow::addAudioWidget(int audioFileID)
 {
-    auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID);
+    auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID, currentCatalogue);
     setAudioButton(audioButton);
 
-
-
+    audioButtons[currentCatalogue].insert(audioFileID, audioButton);
     audioContentLayout->addWidget(audioButton);
 }
 
@@ -182,19 +180,16 @@ int MainWindow::addAudioFile(QString filepath)
     return audioFile.id;
 }
 
-void MainWindow::registerHotkey(const Shortcut& shortcut)
+void MainWindow::registerHotkey(const Shortcut& shortcut, int audioFileID, int catalogue)
 {
     try
     {
-        if (hotkeys.isCatalogueContainsShortcut(shortcut))
-        {
-            // Важливо перевіряти, чи цей каталог ще немає цієї гарячої клавіші!
-            hotkeys.registerHotKey(shortcut);
-        }
-        else
-        {
-            //Якщо не вийде зареєструвати гарячу клавішу, то потрібно очистити QKeySequenceEdit у AudioButton
-        }
+        // Важливо перевіряти, чи цей каталог ще немає цієї гарячої клавіші!
+        if (hotkeys.isCatalogueContainsShortcut(shortcut, catalogue))
+            if (!confirmShortcutReplacement(shortcut, audioFileID, catalogue))
+                return;
+
+        hotkeys.registerHotKey(shortcut, audioFileID, catalogue);
     }
     catch (std::runtime_error error)
     {
@@ -218,6 +213,7 @@ void MainWindow::initializeHotkeys()
 void MainWindow::setAudioButton(AudioButton * audioButton)
 {
     int audioFileID = audioButton->getAudioFileID();
+    int catalogue = audioButton->getCatalogue();
 
     connect(audioButton, &AudioButton::Remove, [=]()
         {
@@ -233,7 +229,9 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
 
     connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
 
-    auto shortcut = hotkeys.getShortcut(audioFileID);
+
+    // Підтягує збережену гарячу клавішу для цієї кнопки
+    auto shortcut = hotkeys.getShortcut(audioFileID, catalogue);
 
      if (shortcut.virtualKey != VK_NONAME)
          audioButton->setShortcut(shortcut);
@@ -250,4 +248,46 @@ void MainWindow::playAudio(QString filepath)
     audioPlayer.setAudio(audioData);
 
     audioPlayer.play();
+}
+
+QString MainWindow::getFilename(QString filepath)
+{
+    QFileInfo fileinfo(filepath);
+
+    return fileinfo.baseName();
+}
+
+bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue)
+{
+    int otherAudioFileID = hotkeys.getAudioFileID(shortcut, catalogue);
+    QString filename = getFilename(audioFiles.value(otherAudioFileID).filepath);
+
+    QString text = QString("Ця гаряча клавіша вже використовується у %1.\n"
+        "Чи бажаєте ви переписати гарячу клавішу на це аудіо?").arg(filename);
+
+    QMessageBox msgBox;
+
+    msgBox.setInformativeText("Гаряча клавіша вже використовується");
+    msgBox.setText(text);
+
+    msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
+
+    int result = msgBox.exec();
+
+    // Користувач відмовився переписувати гарячу клавішу на цю
+    // Очищуємо поле гарячої клавіші кнопки на яку мали поставити гарячу клавішу
+    if (result == QMessageBox::No)
+    {
+        auto button = audioButtons[catalogue].value(audioFileID);
+        button->setKeySequence({});
+        return false;
+    }
+
+    // Користувач погодився переписати клавішу ☺
+    // Очищуємо поле гарячої клавіші кнопки, яка раніше мала цю гарячу клавішу
+    auto button = audioButtons[catalogue].value(otherAudioFileID);
+    button->setKeySequence({});
+    hotkeys.removeHotKey(otherAudioFileID, catalogue);
+
+    return true;
 }

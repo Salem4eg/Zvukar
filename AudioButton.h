@@ -15,18 +15,19 @@ class AudioButton : public QWidget
 	Q_OBJECT
 
 public:
-	AudioButton(QString filepath, int fileID, int catalogue, QWidget *parent = nullptr);
+	AudioButton(QString filepath, int audioFileID, int catalogue, QWidget *parent = nullptr);
 	~AudioButton();
 
 public slots:
 	int getAudioFileID();
+	int getCatalogue();
 	void setKeySequence(QKeySequence sequence);
 	void setShortcut(Shortcut shortcut);
 
 signals:
 	void Play();
 	void Remove();
-	void ShortcutChanged(Shortcut shortcut);
+	void ShortcutChanged(Shortcut shortcut, int audioFileID, int catalogue);
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;
@@ -35,10 +36,9 @@ private:
 	QLabel * audioName;
 	QPushButton * removeAudio;
 	MyKeySequenceEdit * keySequenceEdit;
-	int audioFileID;
+	int m_audioFileID;
 	int m_catalogue;
 
 	QString getFilename(QString filepath);
-	int getShortcutID();
 };
 

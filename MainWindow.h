@@ -40,8 +40,10 @@ private:
     bool isPlaying;
     bool isChangingToAnotherAudio;
     int currentAudioPlayingID;
+    int currentCatalogue;
 
     QHash<int, AudioFile> audioFiles;
+    QList<QHash<int, AudioButton*>> audioButtons;
 
     Database database;
     Resampler resampler;
@@ -55,10 +57,14 @@ private slots:
     // Повертає ідентифікатор аудіофайлу. Поверне -1 при невдалому збережені в базу даних
     int addAudioFile(QString filepath);
 
-    void registerHotkey(const Shortcut& shortcut);
+    void registerHotkey(const Shortcut& shortcut, int audioFileID, int catalogue);
 
     void showError(QString error);
 
     void initializeHotkeys();
+
+    QString getFilename(QString filepath);
+
+    bool confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue);
 };
 

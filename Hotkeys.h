@@ -18,13 +18,17 @@ public:
 	bool nativeEventFilter(const QByteArray& eventType, void * message, qintptr * result) override;
 
 public slots:
-	void registerHotKey(const Shortcut& shortcut);
-	void removeHotkey(int shortcutID);
-	void setHWND(HWND hw);
-	QList<Shortcut> getHotkeys();
+	void registerHotKey(const Shortcut& shortcut, int audioFileID, int catalogue);
+	void removeHotKey(int audioFileID, int catalogue);
+	
 	void setCatalogue(int catalogue);
-	// Перевірка, чи каталог ще немає такої гарячої клавіші
-	bool isCatalogueContainsShortcut(const Shortcut& shortcut);
+	bool isCatalogueContainsShortcut(const Shortcut& shortcut, int catalogue);
+	Shortcut getShortcut(int audioFileID, int catalogue);
+	int getAudioFileID(const Shortcut &shortcut, int catalogue);
+
+	QList<QHash<Shortcut, int>> getHotkeys();
+	void loadHotKeys(const QList<QHash<Shortcut, int>>& hotkeys);
+	void setHWND(HWND hw);
 signals:
 	void Activated(int AudioFileID);
 
@@ -49,9 +53,5 @@ private:
 private slots:
 	void unregisterHotKeys();
 	bool isRightModifiers(const Shortcut & shortcut);
-	bool isCurrentCatalogue(int shortcutID);
-	int GetCatalogueFromShortcut(int shortcutID);
-	int getAudioFileIDFromShortcut(int shortcutID);
-	void removeAudioFileFromHotkey(int audioFileID);
 };
 
