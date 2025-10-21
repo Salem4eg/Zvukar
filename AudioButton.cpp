@@ -27,6 +27,8 @@ AudioButton::AudioButton(QString filepath, int audioFileID, int catalogue, QWidg
 		{
 			emit ShortcutChanged(shortcut, m_audioFileID, m_catalogue);
 		});
+	connect(keySequenceEdit, &MyKeySequenceEdit::focusReceived, this, &AudioButton::keySequenceEditFocusRecieved);
+	connect(keySequenceEdit, &MyKeySequenceEdit::focusLost, this, &AudioButton::keySequenceEditFocusLost);
 }
 
 AudioButton::~AudioButton()

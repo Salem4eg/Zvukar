@@ -50,6 +50,18 @@ void MyKeySequenceEdit::keyPressEvent(QKeyEvent * event)
     clearRightKeyModifiers();    
 }
 
+void MyKeySequenceEdit::focusInEvent(QFocusEvent * event)
+{
+    emit focusReceived();
+    QKeySequenceEdit::focusInEvent(event);
+}
+
+void MyKeySequenceEdit::focusOutEvent(QFocusEvent * event)
+{
+    emit focusLost();
+    QKeySequenceEdit::focusOutEvent(event);
+}
+
 bool MyKeySequenceEdit::isModifier(UINT virtualKey)
 {
     // Модифікатори ігноруємо

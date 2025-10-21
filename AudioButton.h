@@ -28,6 +28,8 @@ signals:
 	void Play();
 	void Remove();
 	void ShortcutChanged(Shortcut shortcut, int audioFileID, int catalogue);
+	void keySequenceEditFocusLost();
+	void keySequenceEditFocusRecieved();
 
 protected:
 	void mousePressEvent(QMouseEvent * event) override;

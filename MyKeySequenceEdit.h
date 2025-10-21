@@ -17,12 +17,17 @@ public:
 
 protected:
 	void keyPressEvent(QKeyEvent * event) override;
+	void focusInEvent(QFocusEvent * event) override;
+
+	void focusOutEvent(QFocusEvent * event) override;
 
 public slots:
 	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
 
 signals:
 	void HotkeyChanged(Shortcut shortcut);
+	void focusReceived();
+	void focusLost();
 
 private:
 	bool isRightCtrl;

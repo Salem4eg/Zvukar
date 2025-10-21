@@ -5,6 +5,7 @@
 #include <QVBoxLayout>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStackedWidget>
 #include <QFileDialog>
 #include <QLabel>
 #include "MP3Decoder.h"
@@ -43,7 +44,11 @@ private:
     int currentCatalogue;
 
     QHash<int, AudioFile> audioFiles;
+    // Список каталогів, що зберігають адресу аудіо-кнопки та ідентифікатор аудіо-файлу, який асоціюється з цією кнопкою
     QList<QHash<int, AudioButton*>> audioButtons;
+    QList<QVBoxLayout *> catalogueLayouts;
+    QStackedWidget * catalogues;
+    QHBoxLayout * cataloguesButtonLayout;
 
     Database database;
     Resampler resampler;
@@ -66,5 +71,7 @@ private slots:
     QString getFilename(QString filepath);
 
     bool confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue);
+
+    void addCatalogue();
 };
 

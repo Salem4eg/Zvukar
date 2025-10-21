@@ -20,7 +20,7 @@ Database::Database(QObject *parent)
 
 	const char * createShortcutTable = "CREATE TABLE IF NOT EXISTS Shortcut"
 		"(catalogue INTEGER,"
-		"(audioFileID INTEGER,"
+		"audioFileID INTEGER,"
 		"virtualKey INTEGER,"
 		"modifiers INTEGER,"
 		"qtKey INTEGER,"

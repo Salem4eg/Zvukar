@@ -12,25 +12,31 @@ MainWindow::MainWindow(QWidget *parent)
 
     auto * header = new QWidget;
     auto * headerLayout = new QHBoxLayout(header);
-    auto * audioContent = new QWidget;
-    audioContentLayout = new QVBoxLayout(audioContent);
+    auto * cataloguesWidget = new QWidget;
+    cataloguesButtonLayout = new QHBoxLayout(cataloguesWidget);
+    catalogues = new QStackedWidget;
 
     auto * settings = new QPushButton("Налаштування");
     auto * addAudioButton = new QPushButton("Додати аудіо");
+    auto * addCatalogueButton = new QPushButton("Додати каталог");
 
     headerLayout->addStretch(1);
     headerLayout->addWidget(settings);
     headerLayout->addWidget(addAudioButton);
+    headerLayout->addWidget(addCatalogueButton);
     headerLayout->addStretch(1);
 
     auto * scrollArea = new QScrollArea;
     scrollArea->setWidgetResizable(true);
-    scrollArea->setWidget(audioContent);
+    scrollArea->setWidget(catalogues);
 
 
     mainLayout->addWidget(header, 1);
-    mainLayout->addWidget(scrollArea, 12);
+    mainLayout->addWidget(cataloguesWidget, 1);
+    mainLayout->addWidget(scrollArea, 11);
     mainLayout->addStretch(1);
+
+    connect(addCatalogueButton, &QPushButton::pressed, this, &MainWindow::addCatalogue);
 
     connect(addAudioButton, &QPushButton::pressed, [=]()
         {
@@ -54,6 +60,9 @@ MainWindow::MainWindow(QWidget *parent)
                 addAudioWidget(id);
             }
         });
+
+    // Початковий каталог. ПОПРАВКА: В подальшому це треба змінити, адже буде завантаження каталогів з бази даних
+    addCatalogue();
 
     // Це має бути вище за любі дії з класом Hotkeys
     initializeHotkeys();
@@ -144,7 +153,7 @@ void MainWindow::addAudioWidget(int audioFileID)
     setAudioButton(audioButton);
 
     audioButtons[currentCatalogue].insert(audioFileID, audioButton);
-    audioContentLayout->addWidget(audioButton);
+    catalogueLayouts[currentCatalogue]->addWidget(audioButton);
 }
 
 void MainWindow::stopAudio()
@@ -229,6 +238,15 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
 
     connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
 
+    connect(audioButton, &AudioButton::keySequenceEditFocusLost, [=]()
+        {
+            hotkeys.setTemporarilyDisabled(false);
+        });
+
+    connect(audioButton, &AudioButton::keySequenceEditFocusRecieved, [=]()
+        {
+            hotkeys.setTemporarilyDisabled(true);
+        });
 
     // Підтягує збережену гарячу клавішу для цієї кнопки
     auto shortcut = hotkeys.getShortcut(audioFileID, catalogue);
@@ -260,6 +278,10 @@ QString MainWindow::getFilename(QString filepath)
 bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue)
 {
     int otherAudioFileID = hotkeys.getAudioFileID(shortcut, catalogue);
+
+    if (otherAudioFileID == -1)
+        return true;
+
     QString filename = getFilename(audioFiles.value(otherAudioFileID).filepath);
 
     QString text = QString("Ця гаряча клавіша вже використовується у %1.\n"
@@ -290,4 +312,30 @@ bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audio
     hotkeys.removeHotKey(otherAudioFileID, catalogue);
 
     return true;
+}
+
+void MainWindow::addCatalogue()
+{
+    hotkeys.addCatalogue();
+    audioButtons.push_back({});
+
+    auto * catalogue = new QWidget;
+    auto * catalogueLayout = new QVBoxLayout(catalogue);
+
+    catalogueLayouts.push_back(catalogueLayout);
+    catalogues->addWidget(catalogue);
+
+    // Треба додати кнопку для переключення на цей каталог
+    auto * catalogueButton = new QPushButton(QString::number(catalogues->count()));
+    cataloguesButtonLayout->addWidget(catalogueButton);
+
+    connect(catalogueButton, &QPushButton::pressed, [=]()
+        {
+            catalogues->setCurrentWidget(catalogue);
+
+            int catalogueIndex = catalogues->currentIndex(); // Треба перевірити ще це
+
+            hotkeys.setCatalogue(catalogueIndex);
+            currentCatalogue = catalogueIndex;
+        });
 }

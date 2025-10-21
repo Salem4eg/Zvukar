@@ -23,12 +23,18 @@ public slots:
 	
 	void setCatalogue(int catalogue);
 	bool isCatalogueContainsShortcut(const Shortcut& shortcut, int catalogue);
+	// Якщо гаряча клавіша відсутня, то поверне структуру, створену стандартним конструктором
 	Shortcut getShortcut(int audioFileID, int catalogue);
 	int getAudioFileID(const Shortcut &shortcut, int catalogue);
 
 	QList<QHash<Shortcut, int>> getHotkeys();
 	void loadHotKeys(const QList<QHash<Shortcut, int>>& hotkeys);
 	void setHWND(HWND hw);
+
+	void addCatalogue();
+	void removeCatalogue(int catalogue);
+
+	void setTemporarilyDisabled(bool disabled);
 signals:
 	void Activated(int AudioFileID);
 
@@ -37,7 +43,8 @@ private:
 	// Для реєстрації унікальних ідентифікаторів під час реєстрації гарячої клавіші
 	int newHotkeyID;
 	// Ідентифікатори гарячих клавіш
-	QHash<Shortcut, int> hotkeysID;
+	QHash<Shortcut, int> IDbyHotkeys;
+	QHash<int, Shortcut> hotkeysByID;
 	// Скільки аудіо-файлів зареєстровано під цю гарячу клавішу
 	// Потрібне для того, щоб знімати реєстрацію уже не потрібних гарячих клавіш
 	QHash<Shortcut, int> hotkeysCounter;
@@ -50,8 +57,11 @@ private:
 
 	HWND hwnd;
 
+	bool isTemporarilyDisabled;
+
 private slots:
 	void unregisterHotKeys();
+	void registerAllHotkeys();
 	bool isRightModifiers(const Shortcut & shortcut);
 };
 

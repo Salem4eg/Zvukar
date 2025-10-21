@@ -1,8 +1,9 @@
 ﻿#include "Hotkeys.h"
 
 Hotkeys::Hotkeys(QObject *parent)
-	: QObject(parent)
-{}
+	: QObject(parent), currentCatalogue(0), newHotkeyID(0), isTemporarilyDisabled(false)
+{
+}
 
 Hotkeys::~Hotkeys()
 {
@@ -18,7 +19,7 @@ bool Hotkeys::nativeEventFilter(const QByteArray & eventType, void * message, qi
         {
             int shortcutID = msg->wParam;
 
-			const auto& shortcut = shortcutsByAudioFileID[currentCatalogue].value(shortcutID);
+			const auto& shortcut = hotkeysByID.value(shortcutID);
 
 			if (!catalogues[currentCatalogue].contains(shortcut))
 				return false;
@@ -74,32 +75,51 @@ void Hotkeys::removeHotKey(int audioFileID, int catalogue)
 	// Більше не залишилось аудіо-файлів, які підв'язані під цю гарячу клавішу
 	if (hotkeysCounter.value(shortcut) == 0)
 	{
-		int shortcutID = hotkeysID.value(shortcut);
+		int shortcutID = IDbyHotkeys.value(shortcut);
 
 		UnregisterHotKey(hwnd, shortcutID);
-		hotkeysID.remove(shortcut);
+		IDbyHotkeys.remove(shortcut);
+		hotkeysByID.remove(shortcutID);
 	}
 }
 
 
 void Hotkeys::setCatalogue(int catalogue)
 {
+	if (catalogues.size() <= catalogue)
+		throw std::runtime_error("Спроба поставити індекс каталогу, що вищий за розмір масиву");
+
 	currentCatalogue = catalogue;
 }
 
 bool Hotkeys::isCatalogueContainsShortcut(const Shortcut & shortcut, int catalogue)
 {
+	if (catalogues.size() <= catalogue)
+		return false;
+
 	return catalogues[catalogue].contains(shortcut);
 }
 
 Shortcut Hotkeys::getShortcut(int audioFileID, int catalogue)
 {
-	return shortcutsByAudioFileID[catalogue].value(audioFileID);
+	return shortcutsByAudioFileID.value(catalogue).value(audioFileID);
 }
 
 int Hotkeys::getAudioFileID(const Shortcut &shortcut, int catalogue)
 {
+	if (catalogues.size() <= catalogue)
+		return -1;
+
 	return catalogues[catalogue].value(shortcut);
+}
+
+void Hotkeys::registerAllHotkeys()
+{
+	for (int id : IDbyHotkeys.values())
+	{
+		const auto& shortcut = hotkeysByID.value(id);
+		RegisterHotKey(hwnd, id, shortcut.modifiers, shortcut.virtualKey);
+	}
 }
 
 bool Hotkeys::isRightModifiers(const Shortcut& shortcut)
@@ -135,7 +155,7 @@ bool Hotkeys::isRightModifiers(const Shortcut& shortcut)
 
 void Hotkeys::unregisterHotKeys()
 {
-	for (int id : hotkeysID.values())
+	for (int id : IDbyHotkeys.values())
 		UnregisterHotKey(hwnd, id);
 }
 
@@ -153,11 +173,38 @@ void Hotkeys::registerHotKey(const Shortcut& shortcut, int audioFileID, int cata
 		if (!registered)
 			throw std::runtime_error("Не вдалось зареєструвати гарячу клавішу, код:" + GetLastError());
 
-		hotkeysID.insert(shortcut, newHotkeyID);
+		IDbyHotkeys.insert(shortcut, newHotkeyID);
+		hotkeysByID.insert(newHotkeyID, shortcut);
 		newHotkeyID++;
 	}
 
 	hotkeysCounter[shortcut]++;
 	catalogues[catalogue].insert(shortcut, audioFileID);
 	shortcutsByAudioFileID[catalogue].insert(audioFileID, shortcut);
+}
+
+
+void Hotkeys::addCatalogue()
+{
+	catalogues.push_back({});
+	shortcutsByAudioFileID.push_back({});
+}
+
+void Hotkeys::removeCatalogue(int catalogue)
+{
+	if (catalogues.size() <= catalogue || shortcutsByAudioFileID.size() <= catalogue)
+		throw std::runtime_error("Видалення індексу каталогу, що більший за розмір масиву");
+
+	catalogues.removeAt(catalogue);
+	shortcutsByAudioFileID.removeAt(catalogue);
+}
+
+void Hotkeys::setTemporarilyDisabled(bool disabled)
+{
+	isTemporarilyDisabled = disabled;
+
+	if (isTemporarilyDisabled)
+		unregisterHotKeys();
+	else
+		registerAllHotkeys();
 }
