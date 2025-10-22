@@ -5,35 +5,9 @@ Database::Database(QObject *parent)
 {
 	sqlite3_open("database.db", &database);
 
-	const char * openDatabasequery = "CREATE TABLE IF NOT EXISTS AudioFile"
-		"(id INTEGER PRIMARY KEY AUTOINCREMENT,"
-		"filepath TEXT UNIQUE, "
-		"volume INTEGER);";
-
-	char * errorMessage = nullptr;
-	int result = SQLITE_OK;
-
-	result = sqlite3_exec(database, openDatabasequery, nullptr, nullptr, &errorMessage);
-
-	if (result != SQLITE_OK)
-		throw std::runtime_error(errorMessage);
-
-	const char * createShortcutTable = "CREATE TABLE IF NOT EXISTS Shortcut"
-		"(catalogue INTEGER,"
-		"audioFileID INTEGER,"
-		"virtualKey INTEGER,"
-		"modifiers INTEGER,"
-		"qtKey INTEGER,"
-		"qtModifiers INTEGER,"
-		"isRightCtrlPressed BOOLEAN,"
-		"isRightShiftPressed BOOLEAN,"
-		"isRightAltPressed BOOLEAN);";
-
-	result = sqlite3_exec(database, createShortcutTable, nullptr, nullptr, &errorMessage);
-
-	if (result != SQLITE_OK)
-		throw std::runtime_error(errorMessage);
-
+	createAudioFilesTable();
+	createShortcutsTable();
+	createCataloguesTable();
 }
 
 Database::~Database()
@@ -84,6 +58,76 @@ QList<AudioFile> Database::loadAudioFiles()
 	sqlite3_finalize(statement);
 
 	return audioFiles;
+}
+
+void Database::saveCatalogues(const QList<QList<int>> & catalogues)
+{
+	clearCatalogues();
+
+	sqlite3_exec(database, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
+
+	const char * saveCataloguesQuery = "INSERT INTO Catalogues (id, audioIDs) VALUES (?,?);";
+	sqlite3_stmt * statement = nullptr;
+
+	int result = sqlite3_prepare(database, saveCataloguesQuery, -1, &statement, nullptr);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	for (int catalogueIndex = 0; catalogueIndex < catalogues.size(); catalogueIndex++)
+	{
+		QJsonArray audioFiles;
+		
+		for (int audioFileID : catalogues[catalogueIndex])
+			audioFiles.push_back(audioFileID);
+
+		if (audioFiles.isEmpty())
+			continue;
+
+		QString json = QJsonDocument(audioFiles).toJson(QJsonDocument::Compact);
+
+		sqlite3_bind_int(statement, 1, catalogueIndex);
+		sqlite3_bind_text(statement, 2, json.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+
+		int stepResult = sqlite3_step(statement);
+
+		if (stepResult != SQLITE_DONE)
+			throw std::runtime_error(sqlite3_errmsg(database));
+
+		sqlite3_reset(statement);
+		sqlite3_clear_bindings(statement);
+	}
+
+	sqlite3_finalize(statement);
+
+	sqlite3_exec(database, "COMMIT;", nullptr, nullptr, nullptr);
+}
+
+QList<QList<int>> Database::loadCatalogues()
+{
+	QList<QList<int>> result;
+
+	const char * queryText = "SELECT audioIDs FROM Catalogues ORDER BY id;";
+	sqlite3_stmt * statement = nullptr;
+
+	if (sqlite3_prepare(database, queryText, -1, &statement, nullptr) != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	while (sqlite3_step(statement) == SQLITE_ROW)
+	{
+		QString json = reinterpret_cast<const char *>(sqlite3_column_text(statement, 0));
+		QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+		QJsonArray array = doc.array();
+
+		QList<int> catalogue;
+		for (auto value : array)
+			catalogue.append(value.toInt());
+
+		result.append(catalogue);
+	}
+
+	sqlite3_finalize(statement);
+	return result;
 }
 
 void Database::saveShortcuts(const QList<QHash<Shortcut, int>>& shortcuts)
@@ -223,4 +267,58 @@ void Database::clearShortcuts()
 	const char * clearShortcutsQuery = "DELETE FROM Shortcut;";
 
 	sqlite3_exec(database, clearShortcutsQuery, nullptr, nullptr, nullptr);
+}
+
+void Database::clearCatalogues()
+{
+	const char * clearCataloguesQuery = "DELETE FROM Catalogues;";
+
+	sqlite3_exec(database, clearCataloguesQuery, nullptr, nullptr, nullptr);
+}
+
+void Database::createAudioFilesTable()
+{
+	const char * openDatabasequery = "CREATE TABLE IF NOT EXISTS AudioFile"
+		"(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+		"filepath TEXT UNIQUE, "
+		"volume INTEGER);";
+
+	char * errorMessage = nullptr;
+	int result = sqlite3_exec(database, openDatabasequery, nullptr, nullptr, &errorMessage);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(errorMessage);
+}
+
+void Database::createShortcutsTable()
+{
+	const char * createShortcutTable = "CREATE TABLE IF NOT EXISTS Shortcut"
+		"(catalogue INTEGER,"
+		"audioFileID INTEGER,"
+		"virtualKey INTEGER,"
+		"modifiers INTEGER,"
+		"qtKey INTEGER,"
+		"qtModifiers INTEGER,"
+		"isRightCtrlPressed BOOLEAN,"
+		"isRightShiftPressed BOOLEAN,"
+		"isRightAltPressed BOOLEAN);";
+
+	char * errorMessage = nullptr;
+	int result = sqlite3_exec(database, createShortcutTable, nullptr, nullptr, &errorMessage);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(errorMessage);
+}
+
+void Database::createCataloguesTable()
+{
+	const char * createCataloguesTable = "CREATE TABLE IF NOT EXISTS Catalogues"
+		"(id INTEGER,"
+		"audioIDs TEXT); ";
+
+	char * errorMessage = nullptr;
+	int result = sqlite3_exec(database, createCataloguesTable, nullptr, nullptr, &errorMessage);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(errorMessage);
 }

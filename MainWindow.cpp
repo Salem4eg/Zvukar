@@ -57,24 +57,14 @@ MainWindow::MainWindow(QWidget *parent)
                 if (id == -1)
                     continue;
 
-                addAudioWidget(id);
+                addAudioWidget(id, currentCatalogue);
             }
         });
 
-    // Початковий каталог. ПОПРАВКА: В подальшому це треба змінити, адже буде завантаження каталогів з бази даних
-    addCatalogue();
-
-    // Це має бути вище за любі дії з класом Hotkeys
-    initializeHotkeys();
-
-    hotkeys.loadHotKeys(database.loadShortcuts());
     
-
-    for (auto& audiofile : database.loadAudioFiles())
-    {
-        audioFiles.insert(audiofile.id, audiofile);
-        addAudioWidget(audiofile.id);
-    }
+    loadAudioFiles();
+    loadShortcuts();
+    loadCatalogues();
 
     connect(&audioPlayer, &AudioPlayer::audioEnded, [=]()
         {
@@ -95,6 +85,14 @@ MainWindow::~MainWindow()
 {
     database.saveAudioFiles(audioFiles.values());
     database.saveShortcuts(hotkeys.getHotkeys());
+
+    QList<QList<int>> catalogues;
+
+    for (const auto & catalogue : audioButtons)
+        catalogues.push_back(catalogue.keys());
+
+    database.saveCatalogues(catalogues);
+
 }
 
 void MainWindow::playOrStopAudio(int audioFileID)
@@ -147,13 +145,57 @@ void MainWindow::removeShortcut(int audioFileID)
     hotkeys.removeHotKey(audioFileID, currentCatalogue);
 }
 
-void MainWindow::addAudioWidget(int audioFileID)
+void MainWindow::addAudioWidget(int audioFileID, int catalogue)
 {
-    auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID, currentCatalogue);
+    auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID, catalogue);
     setAudioButton(audioButton);
+}
 
-    audioButtons[currentCatalogue].insert(audioFileID, audioButton);
-    catalogueLayouts[currentCatalogue]->addWidget(audioButton);
+void MainWindow::setAudioButton(AudioButton * audioButton)
+{
+    int audioFileID = audioButton->getAudioFileID();
+    int catalogue = audioButton->getCatalogue();
+
+    increaseCounter(audioFileID);
+    audioButtons[catalogue].insert(audioFileID, audioButton);
+    catalogueLayouts[catalogue]->addWidget(audioButton);
+
+    // Підтягує збережену гарячу клавішу для цієї кнопки, якщо така є
+    auto shortcut = hotkeys.getShortcut(audioFileID, catalogue);
+
+     if (shortcut.virtualKey != VK_NONAME)
+         audioButton->setShortcut(shortcut);
+
+    connect(audioButton, &AudioButton::Remove, this, [=]()
+        {
+            decreaseCounter(audioFileID);
+            audioButtons[catalogue].remove(audioFileID);
+            hotkeys.removeHotKey(audioFileID, catalogue);
+            catalogueLayouts[catalogue]->removeWidget(audioButton);
+            audioButton->deleteLater();
+        });
+
+    connect(audioButton, &AudioButton::removeShortcut, this, [=]()
+        {
+            hotkeys.removeHotKey(audioFileID, catalogue);
+        });
+
+    connect(audioButton, &AudioButton::Play, this, [=]()
+        {
+            playOrStopAudio(audioFileID);
+        });
+
+    connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
+
+    connect(audioButton, &AudioButton::keySequenceEditFocusLost, [=]()
+        {
+            hotkeys.setTemporarilyDisabled(false);
+        });
+
+    connect(audioButton, &AudioButton::keySequenceEditFocusRecieved, [=]()
+        {
+            hotkeys.setTemporarilyDisabled(true);
+        });
 }
 
 void MainWindow::stopAudio()
@@ -219,43 +261,6 @@ void MainWindow::initializeHotkeys()
     qApp->installNativeEventFilter(&hotkeys);
 }
 
-void MainWindow::setAudioButton(AudioButton * audioButton)
-{
-    int audioFileID = audioButton->getAudioFileID();
-    int catalogue = audioButton->getCatalogue();
-
-    connect(audioButton, &AudioButton::Remove, [=]()
-        {
-            removeAudio(audioFileID);
-            audioContentLayout->removeWidget(audioButton);
-            audioButton->deleteLater();
-        });
-
-    connect(audioButton, &AudioButton::Play, [=]()
-        {
-            playOrStopAudio(audioFileID);
-        });
-
-    connect(audioButton, &AudioButton::ShortcutChanged, this, &MainWindow::registerHotkey);
-
-    connect(audioButton, &AudioButton::keySequenceEditFocusLost, [=]()
-        {
-            hotkeys.setTemporarilyDisabled(false);
-        });
-
-    connect(audioButton, &AudioButton::keySequenceEditFocusRecieved, [=]()
-        {
-            hotkeys.setTemporarilyDisabled(true);
-        });
-
-    // Підтягує збережену гарячу клавішу для цієї кнопки
-    auto shortcut = hotkeys.getShortcut(audioFileID, catalogue);
-
-     if (shortcut.virtualKey != VK_NONAME)
-         audioButton->setShortcut(shortcut);
-}
-
-
 void MainWindow::playAudio(QString filepath)
 {
     decoder.decodeFile(filepath);
@@ -279,7 +284,7 @@ bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audio
 {
     int otherAudioFileID = hotkeys.getAudioFileID(shortcut, catalogue);
 
-    if (otherAudioFileID == -1)
+    if (otherAudioFileID == -1 || otherAudioFileID == audioFileID)
         return true;
 
     QString filename = getFilename(audioFiles.value(otherAudioFileID).filepath);
@@ -316,7 +321,8 @@ bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audio
 
 void MainWindow::addCatalogue()
 {
-    hotkeys.addCatalogue();
+    int catalogueIndex = audioButtons.size();
+    hotkeys.addCatalogue(catalogueIndex);
     audioButtons.push_back({});
 
     auto * catalogue = new QWidget;
@@ -338,4 +344,48 @@ void MainWindow::addCatalogue()
             hotkeys.setCatalogue(catalogueIndex);
             currentCatalogue = catalogueIndex;
         });
+}
+
+void MainWindow::loadCatalogues()
+{
+    auto catalogues = database.loadCatalogues();
+
+    for (int catalogueIndex = 0; catalogueIndex < catalogues.size(); catalogueIndex++)
+    {
+        addCatalogue();
+        for (int audioFileID : catalogues[catalogueIndex])
+            addAudioWidget(audioFileID, catalogueIndex);
+    }
+
+    // Якщо база даних попередньо не була створена, то створюється початковий каталог
+    if (catalogues.isEmpty())
+        addCatalogue();
+}
+
+void MainWindow::loadShortcuts()
+{
+    // Це має бути вище за любі дії з класом Hotkeys
+    initializeHotkeys();
+
+    hotkeys.loadHotKeys(database.loadShortcuts());
+}
+
+void MainWindow::loadAudioFiles()
+{
+    for (auto & audiofile : database.loadAudioFiles())
+    {
+        audioFiles.insert(audiofile.id, audiofile);
+    }
+}
+
+void MainWindow::increaseCounter(int audioFileID)
+{
+    audioFilesCounter[audioFileID]++;
+}
+
+void MainWindow::decreaseCounter(int audioFileID)
+{
+    audioFilesCounter[audioFileID]--;
+    if (audioFilesCounter[audioFileID] == 0)
+        removeAudio(audioFileID);
 }

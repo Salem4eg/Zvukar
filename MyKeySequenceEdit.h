@@ -18,11 +18,11 @@ public:
 protected:
 	void keyPressEvent(QKeyEvent * event) override;
 	void focusInEvent(QFocusEvent * event) override;
-
 	void focusOutEvent(QFocusEvent * event) override;
 
 public slots:
 	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
+	bool isEmpty();
 
 signals:
 	void HotkeyChanged(Shortcut shortcut);

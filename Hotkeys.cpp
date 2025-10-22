@@ -55,6 +55,7 @@ void Hotkeys::loadHotKeys(const QList<QHash<Shortcut, int>> & hotkeys)
 
 	for (const auto & catalogue : hotkeys)
 	{
+		addCatalogue(catalogues.size());
 		for (const auto & shortcut : catalogue.keys())
 		{
 			int audioFileID = catalogue[shortcut];
@@ -184,8 +185,11 @@ void Hotkeys::registerHotKey(const Shortcut& shortcut, int audioFileID, int cata
 }
 
 
-void Hotkeys::addCatalogue()
+void Hotkeys::addCatalogue(int catalogueIndex)
 {
+	if (catalogues.size() > catalogueIndex)
+		return;
+
 	catalogues.push_back({});
 	shortcutsByAudioFileID.push_back({});
 }

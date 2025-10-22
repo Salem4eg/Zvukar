@@ -5,6 +5,8 @@
 #include <QHash>
 #include "SQLite/sqlite3.h"
 #include "Structures.h"
+#include <QJsonArray>
+#include <QJsonDocument>
 
 class Database  : public QObject
 {
@@ -17,6 +19,8 @@ public:
 public slots:
 	void saveAudioFiles(const QList<AudioFile>& audioFiles);
 	QList<AudioFile> loadAudioFiles();
+	void saveCatalogues(const QList<QList<int>>& catalogues);
+	QList<QList<int>> loadCatalogues();
 	void saveShortcuts(const QList<QHash<Shortcut, int>>& shortcuts);
 	QList<QHash<Shortcut, int>> loadShortcuts();
 
@@ -29,5 +33,10 @@ private:
 
 private:
 	void clearShortcuts();
+	void clearCatalogues();
+
+	void createAudioFilesTable();
+	void createShortcutsTable();
+	void createCataloguesTable();
 };
 

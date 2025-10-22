@@ -36,8 +36,6 @@ private:
     MP3Decoder decoder;
     AudioPlayer audioPlayer;
 
-    QVBoxLayout * audioContentLayout;
-
     bool isPlaying;
     bool isChangingToAnotherAudio;
     int currentAudioPlayingID;
@@ -46,6 +44,7 @@ private:
     QHash<int, AudioFile> audioFiles;
     // Список каталогів, що зберігають адресу аудіо-кнопки та ідентифікатор аудіо-файлу, який асоціюється з цією кнопкою
     QList<QHash<int, AudioButton*>> audioButtons;
+    QHash<int, int> audioFilesCounter;
     QList<QVBoxLayout *> catalogueLayouts;
     QStackedWidget * catalogues;
     QHBoxLayout * cataloguesButtonLayout;
@@ -56,7 +55,7 @@ private:
 
 private slots:
     void setAudioButton(AudioButton * audioButton);
-    void addAudioWidget(int audioFileID);
+    void addAudioWidget(int audioFileID, int catalogue);
     void stopAudio();
     void removeAudio(int audioFileID);
     // Повертає ідентифікатор аудіофайлу. Поверне -1 при невдалому збережені в базу даних
@@ -73,5 +72,12 @@ private slots:
     bool confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue);
 
     void addCatalogue();
+
+    void loadCatalogues();
+    void loadShortcuts();
+    void loadAudioFiles();
+
+    void increaseCounter(int audioFileID);
+    void decreaseCounter(int audioFileID);
 };
 

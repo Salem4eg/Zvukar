@@ -13,16 +13,24 @@ AudioButton::AudioButton(QString filepath, int audioFileID, int catalogue, QWidg
 	m_audioFileID = audioFileID;
 	m_catalogue = catalogue;
 	keySequenceEdit = new MyKeySequenceEdit;
-
+	auto * removeShortcutButton = new QPushButton("Очистити гарячу клавішу");
 	keySequenceEdit->setFixedWidth(140);
 
 
 	layout->addWidget(audioName, 0, Qt::AlignLeft);
 	layout->addStretch(1);
+	layout->addWidget(removeShortcutButton, 0, Qt::AlignRight);
 	layout->addWidget(keySequenceEdit, 0, Qt::AlignRight);
 	layout->addWidget(removeAudio, 0, Qt::AlignRight);
 
 	connect(removeAudio, &QPushButton::pressed, this, &AudioButton::Remove);
+	connect(removeShortcutButton, &QPushButton::pressed, this, [=]()
+		{
+			if (!keySequenceEdit->isEmpty())
+				emit removeShortcut();
+
+			keySequenceEdit->clear();
+		});
 	connect(keySequenceEdit, &MyKeySequenceEdit::HotkeyChanged, [=](Shortcut shortcut)
 		{
 			emit ShortcutChanged(shortcut, m_audioFileID, m_catalogue);

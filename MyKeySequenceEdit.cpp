@@ -128,6 +128,11 @@ void MyKeySequenceEdit::setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers mo
     lineEdit->setText(text);
 }
 
+bool MyKeySequenceEdit::isEmpty()
+{
+    return keySequence().isEmpty();
+}
+
 UINT MyKeySequenceEdit::getWindowsModifiers(Qt::KeyboardModifiers modifiers)
 {
     UINT windowsModifiers = 0;

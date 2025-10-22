@@ -31,7 +31,7 @@ public slots:
 	void loadHotKeys(const QList<QHash<Shortcut, int>>& hotkeys);
 	void setHWND(HWND hw);
 
-	void addCatalogue();
+	void addCatalogue(int catalogueIndex);
 	void removeCatalogue(int catalogue);
 
 	void setTemporarilyDisabled(bool disabled);
