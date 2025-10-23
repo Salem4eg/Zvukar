@@ -23,6 +23,7 @@ protected:
 public slots:
 	void setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers modifiers);
 	bool isEmpty();
+	void clear();
 
 signals:
 	void HotkeyChanged(Shortcut shortcut);
@@ -41,5 +42,6 @@ private slots:
 	void saveRightKeyModifier();
 	void clearRightKeyModifiers();
 	UINT getWindowsModifiers(Qt::KeyboardModifiers modifiers);
+	void restorePlaceholderText();
 };
 

@@ -60,6 +60,31 @@ QList<AudioFile> Database::loadAudioFiles()
 	return audioFiles;
 }
 
+int Database::containsAudioFile(QString filepath)
+{
+	sqlite3_stmt * statement = nullptr;
+
+	const char * checkQuery = "SELECT id FROM AudioFile WHERE filepath = ?;";
+
+	int result = sqlite3_prepare_v2(database, checkQuery, -1, &statement, nullptr);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	sqlite3_bind_text(statement, 1, filepath.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+
+	result = sqlite3_step(statement);
+
+	int audioFileID = -1;
+
+	if (result == SQLITE_ROW)
+		audioFileID = sqlite3_column_int(statement, 0);
+
+	sqlite3_finalize(statement);
+
+	return audioFileID;
+}
+
 void Database::saveCatalogues(const QList<QList<int>> & catalogues)
 {
 	clearCatalogues();
@@ -195,7 +220,7 @@ QList<QHash<Shortcut, int>> Database::loadShortcuts()
 		shortcut.isRightAltPressed = sqlite3_column_int(statement, 8) != 0;
 
 		// Якщо каталог уже створено
-		if (catalogues.size() < catalogueIndex)
+		if (catalogues.size() > catalogueIndex)
 		{
 			catalogues[catalogueIndex].insert(shortcut, audioFileID);
 		}

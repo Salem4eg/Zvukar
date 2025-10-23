@@ -38,7 +38,6 @@ void MyKeySequenceEdit::keyPressEvent(QKeyEvent * event)
     shortcut.isRightShiftPressed = isRightShift;
     shortcut.isRightAltPressed = isRightAlt;
 
-	emit HotkeyChanged(shortcut);
 
 	// Щоб користувач випадково не міняв гарячі клавіші після їхнього встановлення
 	clearFocus();
@@ -48,18 +47,28 @@ void MyKeySequenceEdit::keyPressEvent(QKeyEvent * event)
 
     // Очищуємо стани натиснутих клавіш
     clearRightKeyModifiers();    
+
+	emit HotkeyChanged(shortcut);
 }
 
 void MyKeySequenceEdit::focusInEvent(QFocusEvent * event)
 {
-    emit focusReceived();
     QKeySequenceEdit::focusInEvent(event);
+    restorePlaceholderText();
+    emit focusReceived();
 }
 
 void MyKeySequenceEdit::focusOutEvent(QFocusEvent * event)
 {
-    emit focusLost();
     QKeySequenceEdit::focusOutEvent(event);
+    restorePlaceholderText();
+    emit focusLost();
+}
+
+void MyKeySequenceEdit::clear()
+{
+    QKeySequenceEdit::clear();
+    restorePlaceholderText();
 }
 
 bool MyKeySequenceEdit::isModifier(UINT virtualKey)
@@ -126,6 +135,7 @@ void MyKeySequenceEdit::setKeySequenceText(Qt::Key key, Qt::KeyboardModifiers mo
 
     auto lineEdit = findChild<QLineEdit *>();
     lineEdit->setText(text);
+    lineEdit->setPlaceholderText("Введіть гарячу клавішу");
 }
 
 bool MyKeySequenceEdit::isEmpty()
@@ -143,4 +153,10 @@ UINT MyKeySequenceEdit::getWindowsModifiers(Qt::KeyboardModifiers modifiers)
     if (modifiers & Qt::MetaModifier)    windowsModifiers |= MOD_WIN;
 
     return windowsModifiers;
+}
+
+void MyKeySequenceEdit::restorePlaceholderText()
+{
+    auto lineEdit = findChild<QLineEdit *>();
+    lineEdit->setPlaceholderText("Введіть гарячу клавішу");
 }

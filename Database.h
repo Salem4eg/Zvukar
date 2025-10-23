@@ -19,6 +19,7 @@ public:
 public slots:
 	void saveAudioFiles(const QList<AudioFile>& audioFiles);
 	QList<AudioFile> loadAudioFiles();
+	int containsAudioFile(QString filepath);
 	void saveCatalogues(const QList<QList<int>>& catalogues);
 	QList<QList<int>> loadCatalogues();
 	void saveShortcuts(const QList<QHash<Shortcut, int>>& shortcuts);

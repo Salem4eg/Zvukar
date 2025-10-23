@@ -49,10 +49,9 @@ int AudioButton::getCatalogue()
 
 void AudioButton::setKeySequence(QKeySequence sequence)
 {
-	if (sequence.isEmpty())
-		keySequenceEdit->clear();
-	else
-		keySequenceEdit->setKeySequence(sequence);
+	QKeyCombination combination = sequence[0];
+
+	keySequenceEdit->setKeySequenceText(combination.key(), combination.keyboardModifiers());
 }
 
 void AudioButton::setShortcut(Shortcut shortcut)

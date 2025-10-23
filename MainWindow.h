@@ -31,7 +31,7 @@ public slots:
     void resumeAudio();
     void replayAudio();
     void removeShortcut(int audioFileID);
-
+    void setCatalogue(int catalogueIndex);
 private:
     MP3Decoder decoder;
     AudioPlayer audioPlayer;
@@ -44,6 +44,7 @@ private:
     QHash<int, AudioFile> audioFiles;
     // Список каталогів, що зберігають адресу аудіо-кнопки та ідентифікатор аудіо-файлу, який асоціюється з цією кнопкою
     QList<QHash<int, AudioButton*>> audioButtons;
+    QList<QList<int>> audioFilesIDCatalogues;
     QHash<int, int> audioFilesCounter;
     QList<QVBoxLayout *> catalogueLayouts;
     QStackedWidget * catalogues;
@@ -79,5 +80,7 @@ private slots:
 
     void increaseCounter(int audioFileID);
     void decreaseCounter(int audioFileID);
+
+    int addOrGetAudioFileID(QString filepath);
 };
 
