@@ -2,83 +2,304 @@
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), decoder(parent), audioPlayer(parent), database(parent), resampler(parent), hotkeys(parent), isPlaying(false), currentAudioPlayingID(-1),
-    isChangingToAnotherAudio(false)
+    isChangingToAnotherAudio(false), isAudioEnded(false), isMicrophoneMuted(false), isHeadphonesMuted(false)
 {
-    resize(800,600);
+    setWindowIcon(QIcon("Images/icon.png"));
+    QFontDatabase::addApplicationFont("Fonts/Roboto-Regular.ttf");
+    int robotoID = QFontDatabase::addApplicationFont("Fonts/Roboto-SemiBold.ttf");
 
-    auto * widget = new QWidget(this);
-    setCentralWidget(widget);
-    auto * mainLayout = new QVBoxLayout(widget);
+    if (robotoID == -1)
+        throw std::runtime_error("Не вдалось зареєструвати шрифт");
+    
+    resize(650,600);
+    setStyleSheet("QWidget { background-color: #FFEDD9; color: black; font-family: 'Roboto'; font-size: 14pt; }"
+                  "QPushButton { border-radius: 15px; background-color: #F5E1CA; padding: 8px 16px; }"
+                  "QPushButton:hover { background-color: #E4D0B8; }"
+                  "QScrollBar:vertical {"
+                    "border: none;"
+                    "background: #202020;"
+                    "width: 7px;"
+                    "margin: 0px;"
+                    "}"
 
-    auto * header = new QWidget;
-    auto * headerLayout = new QHBoxLayout(header);
-    auto * cataloguesWidget = new QWidget;
-    cataloguesButtonLayout = new QHBoxLayout(cataloguesWidget);
+                    "QScrollBar::handle:vertical {"
+                    "background: #F5E1CA;"
+                    "min-height: 20px;"
+                    "border-radius: 6px;"
+                    "margin: 2px;"
+                    "border: none;"
+                    "}"
+
+                    "QScrollBar::groove:vertical {"
+                    "background: transparent;"
+                    "}"
+
+                    "QScrollBar::add-line: vertical,"
+                    "QScrollBar::sub-line: vertical {"
+                    "height: 0;"
+                    "background: none;"
+                    "}");
+
+
+    auto * centralWidget = new QWidget(this);
+    auto * centralLayout = new QHBoxLayout(centralWidget);
+
+    setCentralWidget(centralWidget);
+
+    leftWidget = new QWidget;
+    auto * rightWidget = new QWidget;
+
+    centralLayout->addWidget(leftWidget, 1);
+    centralLayout->addWidget(rightWidget, 3);
+
+    leftWidget->setObjectName("leftWidget");
+    leftWidget->setStyleSheet("QWidget#leftWidget { border-right: 2px solid black; } ");
+
+    auto * leftLayout = new QVBoxLayout(leftWidget);
+    auto * rightLayout = new QVBoxLayout(rightWidget);
+
+    // --- Верхній блок ---
+    auto * aboveCataloguesWidget = new QWidget;
+    auto * aboveCataloguesLayout = new QVBoxLayout(aboveCataloguesWidget);
+
+    auto * settingsButton = new QPushButton("Налаштування");
+    settingsButton->setIcon(QIcon("Images/settings.png"));
+    settingsButton->setIconSize({ 24, 24 });
+    settingsButton->setStyleSheet("font-family: 'Roboto SemiBold'; font-size: 16pt;");
+    settingsButton->setGraphicsEffect(getDropShadowEffect());
+
+    auto * cataloguesTextAndIcon = new QWidget;
+    auto * cataloguesTextAndIconLayout = new QHBoxLayout(cataloguesTextAndIcon);
+
+    auto * cataloguesLabel = new QLabel;
+    cataloguesLabel->setText("Каталоги");
+    cataloguesLabel->setStyleSheet("font-family: 'Roboto SemiBold'; font-size: 14pt;");
+    QIcon catalogueIcon("Images/catalogue.png");
+    QPixmap pixmap = catalogueIcon.pixmap(24,24);
+    auto * cataloguesLabelIcon = new QLabel();
+    cataloguesLabelIcon->setPixmap(pixmap);
+
+    cataloguesTextAndIconLayout->addWidget(cataloguesLabelIcon, 0, Qt::AlignRight);
+    cataloguesTextAndIconLayout->addWidget(cataloguesLabel, 0, Qt::AlignLeft);
+
+    auto * frame = new QFrame;
+    frame->setFrameStyle(QFrame::HLine | QFrame::Plain);
+    frame->setLineWidth(2);
+    frame->setFixedWidth(200);
+
+    aboveCataloguesLayout->addWidget(settingsButton);
+    aboveCataloguesLayout->addSpacing(10);
+    aboveCataloguesLayout->addWidget(frame, 0, Qt::AlignCenter);
+    aboveCataloguesLayout->addWidget(cataloguesTextAndIcon, 0, Qt::AlignHCenter);
+
+
+    // --- Середній блок ---
+    auto * addCatalogueButton = new QPushButton("Додати каталог");
+    addCatalogueButton->setIcon(QIcon("Images/add_plus.png"));
+    addCatalogueButton->setIconSize({ 24, 24 });
+    addCatalogueButton->setGraphicsEffect(getDropShadowEffect());
+
+
+    // --- Нижній блок ---
+    catalogueButtonsArea = new QScrollArea;
+    cataloguesWidget = new QWidget;
+    cataloguesLayout = new QVBoxLayout(cataloguesWidget);
+
+    catalogueButtonsArea->setWidget(cataloguesWidget);
+    catalogueButtonsArea->setWidgetResizable(true);
+
+    catalogueButtonsArea->setFrameShape(QFrame::NoFrame);
+
+    // --- Розміщення ---
+    leftLayout->addWidget(aboveCataloguesWidget);
+    leftLayout->addWidget(addCatalogueButton);
+    leftLayout->addWidget(catalogueButtonsArea, 1);
+
+
+
+    auto * catalogueControls = new QWidget;
+    catalogueAudios = new QScrollArea;
+    auto * audioControls = new QWidget;
+
+    audioControls->setMaximumWidth(600);
+    audioControls->setObjectName("audioControls");
+    audioControls->setStyleSheet("QWidget#audioControls { border-top: 2px solid black; }");
+
+    catalogueControls->setObjectName("catalogueControls");
+    catalogueControls->setStyleSheet("QWidget#catalogueControls { border-bottom: 2px solid black; }");
+
+    catalogueAudios->setFrameShape(QFrame::NoFrame);
+
+    rightLayout->addWidget(catalogueControls);
+    rightLayout->addWidget(catalogueAudios);
+    rightLayout->addWidget(audioControls, 0, Qt::AlignHCenter);
+
+    auto * catalogueControlsLayout = new QHBoxLayout(catalogueControls);
+
+    auto * renameCatalogueButton =  new QPushButton("Переназвати");
+    renameCatalogueButton->setIcon(QIcon("Images/rename.png"));
+    renameCatalogueButton->setIconSize({24,24});
+    renameCatalogueButton->setStyleSheet("font-family: 'Roboto SemiBold'; font-size: 14pt;");
+    renameCatalogueButton->setGraphicsEffect(getDropShadowEffect());
+
+    auto * addAudioButton =  new QPushButton("Додати аудіо");
+    addAudioButton->setIcon(QIcon("Images/add.png"));
+    addAudioButton->setIconSize({ 24,24 });
+    addAudioButton->setStyleSheet("font-family: 'Roboto SemiBold'; font-size: 14pt;");
+    addAudioButton->setGraphicsEffect(getDropShadowEffect());
+
+    auto * deleteCatalogueButton =  new QPushButton("Видалити");
+    deleteCatalogueButton->setIcon(QIcon("Images/delete.png"));
+    deleteCatalogueButton->setIconSize({ 24,24 });
+    deleteCatalogueButton->setStyleSheet("font-family: 'Roboto SemiBold'; font-size: 14pt;");
+    deleteCatalogueButton->setGraphicsEffect(getDropShadowEffect());
+
+    catalogueControlsLayout->addWidget(renameCatalogueButton, 1, Qt::AlignLeft);
+    catalogueControlsLayout->addWidget(addAudioButton);
+    catalogueControlsLayout->addWidget(deleteCatalogueButton, 1, Qt::AlignRight);
+
+    catalogueControlsLayout->setContentsMargins(5,5,5, 20);
+
     catalogues = new QStackedWidget;
 
-    auto * settings = new QPushButton("Налаштування");
-    auto * addAudioButton = new QPushButton("Додати аудіо");
-    auto * addCatalogueButton = new QPushButton("Додати каталог");
-
-    headerLayout->addStretch(1);
-    headerLayout->addWidget(settings);
-    headerLayout->addWidget(addAudioButton);
-    headerLayout->addWidget(addCatalogueButton);
-    headerLayout->addStretch(1);
-
-    auto * scrollArea = new QScrollArea;
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setWidget(catalogues);
+    catalogueAudios->setWidget(catalogues);
+    catalogueAudios->setWidgetResizable(true);
 
 
-    mainLayout->addWidget(header, 1);
-    mainLayout->addWidget(cataloguesWidget, 1);
-    mainLayout->addWidget(scrollArea, 11);
-    mainLayout->addStretch(1);
+    auto * audioControlsLayout = new QHBoxLayout(audioControls);
 
-    connect(addCatalogueButton, &QPushButton::pressed, this, &MainWindow::addCatalogue);
+    auto * toggleMicrophoneButton = new QPushButton(QIcon("Images/microphone_on.png"), "");
+    auto * toggleHeadphonesButton = new QPushButton(QIcon("Images/headphones_on.png"), "");
+    toggleAudio = new QPushButton(QIcon("Images/play.png"), "");
+    auto * volumeWidget = new QWidget;
 
-    connect(addAudioButton, &QPushButton::pressed, [=]()
+    auto * volumeLayout = new QHBoxLayout(volumeWidget);
+
+    auto * volumeSlider = new QSlider(Qt::Horizontal);
+    auto * volumeLabel = new QLabel("100%");
+
+    volumeLayout->addWidget(volumeSlider);
+    volumeLayout->addWidget(volumeLabel);
+
+    volumeWidget->setStyleSheet("QWidget { background-color: #F5E1CA; border-radius: 15px; }");
+    volumeSlider->setStyleSheet("QSlider::groove:horizontal { background: #F9F0E6; height: 6px; border-radius: 3px; }"
+                                "QSlider::handle:horizontal { background: #F9F0E6; width: 30px; height: 20px; border-radius: 7px;"
+                                "border: 1px solid #E4D0B8; margin: -7px 0px; }");
+
+    volumeWidget->setGraphicsEffect(getDropShadowEffect());
+    toggleMicrophoneButton->setGraphicsEffect(getDropShadowEffect());
+    toggleHeadphonesButton->setGraphicsEffect(getDropShadowEffect());
+    toggleAudio->setGraphicsEffect(getDropShadowEffect());
+
+    volumeSlider->setValue(100);
+    volumeSlider->setMinimum(0);
+    volumeSlider->setMaximum(100);
+    volumeSlider->setFixedWidth(200);
+    volumeLabel->setMinimumWidth(48);
+
+    audioControlsLayout->addWidget(toggleMicrophoneButton, 0, Qt::AlignLeft);
+    audioControlsLayout->addWidget(toggleHeadphonesButton, 0, Qt::AlignLeft);
+    audioControlsLayout->addSpacing(60);
+    audioControlsLayout->addWidget(toggleAudio, 0, Qt::AlignRight);
+    audioControlsLayout->addWidget(volumeWidget, 0, Qt::AlignRight);
+
+    audioControlsLayout->setContentsMargins(5,20,5,5);
+
+    connect(renameCatalogueButton, &QPushButton::pressed, this, &MainWindow::renameCatalogue);
+
+    connect(deleteCatalogueButton, &QPushButton::pressed, this, &MainWindow::deleteCatalogue);
+
+    connect(volumeSlider, &QSlider::valueChanged, [=](int value)
         {
-            QStringList filepaths = QFileDialog::getOpenFileNames(
-                this,
-                "Оберіть аудіофайл(и)",
-                "/home",
-                "Аудіофайли (*.mp3);;Усі файли(*.*)"
-                );
+            volumeLabel->setText(QString::number(value) + "%");
+        });
 
-            if (filepaths.isEmpty())
-                return;
+    connect(volumeSlider, &QSlider::valueChanged, &audioPlayer, &AudioPlayer::setVolume);
 
-            for (auto filepath: filepaths)
+    connect(toggleAudio, &QPushButton::pressed, [=]()
+        {
+            if (isPlaying)
             {
-                int id = addOrGetAudioFileID(filepath);
-
-                if (id == -1)
-                    continue;
-
-                addAudioWidget(id, currentCatalogue);
+                stopAudio();
+            }
+            else if (isAudioEnded)
+            {
+                replayAudio();
+            }
+            else if (currentAudioPlayingID != -1)
+            {
+                resumeAudio();
             }
         });
 
+    connect(toggleMicrophoneButton, &QPushButton::pressed, [=]()
+        {
+            if (isMicrophoneMuted)
+            {
+                toggleMicrophoneButton->setIcon(QIcon("Images/microphone_on.png"));
+            }
+            else
+            {
+                toggleMicrophoneButton->setIcon(QIcon("Images/microphone_off.png"));
+            }
+
+            isMicrophoneMuted = !isMicrophoneMuted;
+
+            audioPlayer.muteMicrophone(isMicrophoneMuted);
+        });
+
+    connect(toggleHeadphonesButton, &QPushButton::pressed, [=]()
+        {
+            if (isHeadphonesMuted)
+            {
+                toggleHeadphonesButton->setIcon(QIcon("Images/headphones_on.png"));
+            }
+            else
+            {
+                toggleHeadphonesButton->setIcon(QIcon("Images/headphones_off.png"));
+            }
+
+            isHeadphonesMuted = !isHeadphonesMuted;
+
+            audioPlayer.muteHeadphones(isHeadphonesMuted);
+        });
+
+    connect(addCatalogueButton, &QPushButton::pressed, [=]()
+        {
+            addCatalogue();
+        });
+    connect(addAudioButton, &QPushButton::pressed, this, &MainWindow::getAudioFromFileDialog);
+    connect(&audioPlayer, &AudioPlayer::audioEnded, [=]()
+        {
+            isPlaying = false;
+            toggleAudio->setIcon(QIcon("Images/play.png"));
+            isAudioEnded = true;
+        });
+    connect(&audioPlayer, &AudioPlayer::streamStopped, [=]()
+        {
+            // Якщо потік завершився, щоб одразу перейти на наступне аудіо, то прапорець знімати не можна, бо аудіо гратиме
+            if (!isChangingToAnotherAudio)
+            {
+                isPlaying = false;
+                toggleAudio->setIcon(QIcon("Images/play.png"));
+            }
+        });
+    connect(&hotkeys, &Hotkeys::Activated, this, &MainWindow::playOrStopAudio);
+
+    settingsWidget = new Settings(this);
+    
+    connect(settingsButton, &QPushButton::pressed, settingsWidget, &Settings::exec);
+    connect(settingsWidget, &Settings::microphoneChanged, &audioPlayer, &AudioPlayer::setMicrophoneDevice);
+    connect(settingsWidget, &Settings::headphonesChanged, &audioPlayer, &AudioPlayer::setHeadphonesDevice);
+    
     
     loadAudioFiles();
     loadShortcuts();
     loadCatalogues();
+    loadChosenDevices();
 
-    connect(&audioPlayer, &AudioPlayer::audioEnded, [=]()
-        {
-            // Якщо аудіо завершилось, щоб одразу перейти на наступне аудіо, то прапорець знімати не можна, бо аудіо гратиме
-            if (!isChangingToAnotherAudio)
-                isPlaying = false;
-        });
-
-
-    connect(&hotkeys, &Hotkeys::Activated, [=](int audioFileID)
-        {
-            playOrStopAudio(audioFileID);
-        });
-
+    if (!audioPlayer.isValidChosenDevices())
+        settingsWidget->exec();
 }
 
 MainWindow::~MainWindow()
@@ -86,10 +307,17 @@ MainWindow::~MainWindow()
     database.saveAudioFiles(audioFiles.values());
     database.saveShortcuts(hotkeys.getHotkeys());
     database.saveCatalogues(audioFilesIDCatalogues);
+    database.saveChosenDevices(settingsWidget->getMicrophoneDeviceIndex(), settingsWidget->getHeadphoneDeviceIndex());
 }
 
 void MainWindow::playOrStopAudio(int audioFileID)
 {
+    if (!audioPlayer.isValidChosenDevices())
+    {
+        invalidChosenDevices();
+        return;
+    }
+
     QString filepath = audioFiles[audioFileID].filepath;
     isChangingToAnotherAudio = false;
 
@@ -98,7 +326,6 @@ void MainWindow::playOrStopAudio(int audioFileID)
         if (currentAudioPlayingID == audioFileID)
         {
             stopAudio();
-            isPlaying = false;
         }
         else // Перемикання на інше аудіо, поки минуле ще грало
         {
@@ -112,12 +339,10 @@ void MainWindow::playOrStopAudio(int audioFileID)
         if (currentAudioPlayingID == audioFileID)
         {
             replayAudio();
-            isPlaying = true;
         }
         else
         {
             playAudio(filepath);
-            isPlaying = true;
             currentAudioPlayingID = audioFileID;
         }
     }
@@ -125,11 +350,16 @@ void MainWindow::playOrStopAudio(int audioFileID)
 
 void MainWindow::resumeAudio()
 {
+    isPlaying = true;
+    toggleAudio->setIcon(QIcon("Images/pause.png"));
     audioPlayer.play();
 }
 
 void MainWindow::replayAudio()
 {
+    isPlaying = true;
+    isAudioEnded = false;
+    toggleAudio->setIcon(QIcon("Images/pause.png"));
     audioPlayer.replay();
 }
 
@@ -140,9 +370,22 @@ void MainWindow::removeShortcut(int audioFileID)
 
 void MainWindow::addAudioWidget(int audioFileID, int catalogue)
 {
+    if (!catalogueLayouts[catalogue]->isEmpty())
+    {
+        auto item = catalogueLayouts[catalogue]->takeAt(catalogueLayouts[catalogue]->count() - 1);
+
+        if (item->widget())
+            item->widget()->deleteLater();
+
+        delete item;
+    }
+
     auto * audioButton = new AudioButton(audioFiles[audioFileID].filepath, audioFileID, catalogue);
-    catalogueLayouts[catalogue]->addWidget(audioButton);
+
     setAudioButton(audioButton);
+
+    catalogueLayouts[catalogue]->addWidget(audioButton, 0, Qt::AlignHCenter);
+    catalogueLayouts[catalogue]->addStretch(1);
 }
 
 void MainWindow::setAudioButton(AudioButton * audioButton)
@@ -152,7 +395,10 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
 
     increaseCounter(audioFileID);
     audioButtons[catalogue].insert(audioFileID, audioButton);
-    audioFilesIDCatalogues[catalogue].push_back(audioFileID);
+    audioFilesIDCatalogues[catalogue].audioFilesID.push_back(audioFileID);
+
+    audioButton->setGraphicsEffect(getDropShadowEffect());
+
 
     // Підтягує збережену гарячу клавішу для цієї кнопки, якщо така є
     auto shortcut = hotkeys.getShortcut(audioFileID, catalogue);
@@ -164,7 +410,7 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
         {
             decreaseCounter(audioFileID);
             audioButtons[catalogue].remove(audioFileID);
-            audioFilesIDCatalogues[catalogue].removeOne(audioFileID);
+            audioFilesIDCatalogues[catalogue].audioFilesID.removeOne(audioFileID);
             hotkeys.removeHotKey(audioFileID, catalogue);
             catalogueLayouts[catalogue]->removeWidget(audioButton);
             audioButton->deleteLater();
@@ -195,6 +441,9 @@ void MainWindow::setAudioButton(AudioButton * audioButton)
 
 void MainWindow::stopAudio()
 {
+    isPlaying = false;
+    isAudioEnded = false;
+    toggleAudio->setIcon(QIcon("Images/play.png"));
     audioPlayer.stop();
 }
 
@@ -224,6 +473,29 @@ int MainWindow::addAudioFile(QString filepath)
     audioFiles.insert(audioFile.id, audioFile);
 
     return audioFile.id;
+}
+
+void MainWindow::getAudioFromFileDialog()
+{
+    QStringList filepaths = QFileDialog::getOpenFileNames(
+        this,
+        "Оберіть аудіофайл(и)",
+        "/home",
+        "Аудіофайли (*.mp3);;Усі файли(*.*)"
+    );
+
+    if (filepaths.isEmpty())
+        return;
+
+    for (auto filepath : filepaths)
+    {
+        int id = addOrGetAudioFileID(filepath);
+
+        if (id == -1)
+            continue;
+
+        addAudioWidget(id, currentCatalogue);
+    }
 }
 
 void MainWindow::registerHotkey(const Shortcut& shortcut, int audioFileID, int catalogue)
@@ -258,6 +530,10 @@ void MainWindow::initializeHotkeys()
 
 void MainWindow::playAudio(QString filepath)
 {
+    isPlaying = true;
+    isAudioEnded = false;
+    toggleAudio->setIcon(QIcon("Images/pause.png"));
+
     decoder.decodeFile(filepath);
     auto audioData = decoder.getAudioData();
 
@@ -314,35 +590,115 @@ bool MainWindow::confirmShortcutReplacement(const Shortcut & shortcut, int audio
     return true;
 }
 
-void MainWindow::addCatalogue()
+void MainWindow::addCatalogue(QString catalogueName)
 {
+    removeCataloguesLayoutStretch();
+    
     int catalogueIndex = audioButtons.size();
     hotkeys.addCatalogue(catalogueIndex);
     audioButtons.push_back({});
-    audioFilesIDCatalogues.push_back({});
+    audioFilesIDCatalogues.push_back({catalogueIndex});
+
+
 
     auto * catalogue = new QWidget;
     auto * catalogueLayout = new QVBoxLayout(catalogue);
 
     catalogueLayouts.push_back(catalogueLayout);
+    catalogueWidgets.push_back(catalogue);
+
+    auto * catalogueButton = new QPushButton("Новий каталог");
+    catalogueButtons.push_back(catalogueButton);
+    cataloguesLayout->addWidget(catalogueButton);
+    cataloguesLayout->addStretch(1);
+
+    catalogueButton->setGraphicsEffect(getDropShadowEffect());
+
+    if (!catalogueName.isEmpty())
+    {
+        audioFilesIDCatalogues[catalogueIndex].name = catalogueName;
+        catalogueButton->setText(catalogueName);
+    }
+    else
+        audioFilesIDCatalogues[catalogueIndex].name = "Новий каталог";
+
     catalogues->addWidget(catalogue);
-
-    // Треба додати кнопку для переключення на цей каталог
-    auto * catalogueButton = new QPushButton(QString::number(catalogues->count()));
-    cataloguesButtonLayout->addWidget(catalogueButton);
-
-    currentCatalogue = catalogueIndex;
-    catalogues->setCurrentWidget(catalogue);
+    setCatalogue(catalogueIndex);
 
     connect(catalogueButton, &QPushButton::pressed, [=]()
         {
-            catalogues->setCurrentWidget(catalogue);
-
-            int catalogueIndex = catalogues->currentIndex();
-
-            hotkeys.setCatalogue(catalogueIndex);
-            currentCatalogue = catalogueIndex;
+            int index = catalogues->indexOf(catalogue);
+            setCatalogue(index);
         });
+
+    if (catalogues->count() != 1 && catalogueName.isEmpty())
+    {
+        bool isRenamed = renameCatalogue();
+
+        if (!isRenamed)
+            deleteCatalogue();
+    }
+}
+
+void MainWindow::deleteCatalogue()
+{
+    // Один каталог мусить існувати
+    if (catalogues->count() == 1)
+        return;
+
+    hotkeys.removeCatalogue(currentCatalogue);
+    audioButtons.removeAt(currentCatalogue);
+    audioFilesIDCatalogues.removeAt(currentCatalogue);
+
+    auto catalogueButton = catalogueButtons[currentCatalogue];
+
+    catalogueLayouts.removeAt(currentCatalogue);
+    catalogueWidgets.removeAt(currentCatalogue);
+    catalogueButtons.removeAt(currentCatalogue);
+    cataloguesLayout->removeWidget(catalogueButton);
+
+    auto catalogue = catalogues->widget(currentCatalogue);
+
+    catalogues->removeWidget(catalogue);
+
+    catalogueButton->deleteLater();
+
+    if (currentCatalogue != 0)
+        currentCatalogue--;
+
+    setCatalogue(currentCatalogue);
+}
+
+bool MainWindow::renameCatalogue()
+{
+    QInputDialog dialog(this);
+
+    dialog.setWindowTitle("Назва каталогу");
+    dialog.setLabelText("Введіть ім'я каталогу:");
+    dialog.setOkButtonText("Гаразд");
+    dialog.setCancelButtonText("Скасувати");
+
+    auto lineEdit = dialog.findChild<QLineEdit*>();
+
+    if (lineEdit)
+        lineEdit->setMaxLength(18);
+
+    auto result = dialog.exec();
+
+    if (result == QDialog::Accepted)
+    {
+        QString text = dialog.textValue();
+
+        if (!text.isEmpty())
+        {
+            catalogueButtons[currentCatalogue]->setText(text);
+            audioFilesIDCatalogues[currentCatalogue].name = text;
+        }
+
+        return true;
+    }
+
+    return false;
 }
 
 void MainWindow::loadCatalogues()
@@ -351,8 +707,8 @@ void MainWindow::loadCatalogues()
 
     for (int catalogueIndex = 0; catalogueIndex < catalogues.size(); catalogueIndex++)
     {
-        addCatalogue();
-        for (int audioFileID : catalogues[catalogueIndex])
+        addCatalogue(catalogues[catalogueIndex].name);
+        for (int audioFileID : catalogues[catalogueIndex].audioFilesID)
             addAudioWidget(audioFileID, catalogueIndex);
     }
 
@@ -365,8 +721,13 @@ void MainWindow::loadCatalogues()
 
 void MainWindow::setCatalogue(int catalogueIndex)
 {
-    currentCatalogue = 0;
-    catalogues->setCurrentIndex(currentCatalogue);
+    catalogueButtons[currentCatalogue]->setStyleSheet("QPushButton { border: none; }");
+
+    currentCatalogue = catalogueIndex;
+    catalogues->setCurrentIndex(catalogueIndex);
+    hotkeys.setCatalogue(catalogueIndex);
+
+    catalogueButtons[currentCatalogue]->setStyleSheet("QPushButton { border: 1px solid black; }");
 }
 
 void MainWindow::loadShortcuts()
@@ -382,6 +743,17 @@ void MainWindow::loadAudioFiles()
     for (auto & audiofile : database.loadAudioFiles())
     {
         audioFiles.insert(audiofile.id, audiofile);
+    }
+}
+
+void MainWindow::loadChosenDevices()
+{
+    auto devices = database.loadChosenDevices();
+
+    if (devices.first != -1 && devices.second != -1)
+    {
+        settingsWidget->setMicrophone(devices.first, "");
+        settingsWidget->setHeadphone(devices.second, "");
     }
 }
 
@@ -405,4 +777,29 @@ int MainWindow::addOrGetAudioFileID(QString filepath)
         return audioFileID;
 
     return addAudioFile(filepath);
+}
+
+void MainWindow::removeCataloguesLayoutStretch()
+{
+    if (cataloguesLayout->isEmpty())
+        return;
+
+    auto item = cataloguesLayout->takeAt(cataloguesLayout->count() - 1);
+
+    delete item;
+}
+
+void MainWindow::invalidChosenDevices()
+{
+    QMessageBox::warning(this, "Не обрані пристрої", "Оберіть у налаштуваннях навушники та мікрофон", QMessageBox::Ok, QMessageBox::NoButton);
+}
+
+QGraphicsDropShadowEffect * MainWindow::getDropShadowEffect()
+{
+    auto * shadow = new QGraphicsDropShadowEffect;
+
+    shadow->setBlurRadius(4);
+    shadow->setOffset(0, 2);
+
+    return shadow;
 }

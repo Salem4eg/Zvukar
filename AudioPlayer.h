@@ -25,11 +25,22 @@ public slots:
 	void play();
 	void stop();
 
+	void setVolume(int value);
+
 	void setCurrentFilename(std::string & filename);
 	std::string getCurrentFilename();
 
+	void muteMicrophone(bool mute);
+	void muteHeadphones(bool mute);
+
+	bool isMicrophoneMuted();
+	bool isHeadphonesMuted();
+
+	bool isValidChosenDevices();
+
 signals:
 	void audioEnded();
+	void streamStopped();
 
 private:
 	PaStream * microphoneStream;
@@ -44,8 +55,14 @@ private:
 	std::string currentFilename;
 	double supportedHz;
 
+	float volume;
+
 	StreamContext microphoneContext;
 	StreamContext headphonesContext;
+
+
+	bool microphoneMuteState;
+	bool headphonesMuteState;
 
 	bool isValidDevice(PaDeviceIndex deviceIndex);
 
@@ -61,7 +78,7 @@ private:
 		PaStreamCallbackFlags statusFlags,
 		void * userData);
 
-	static void onFinishedAudio(void * streamContext);
+	static void onStoppedStream(void * streamContext);
 	void prepareStreams();
 };
 

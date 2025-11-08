@@ -8,6 +8,7 @@ Database::Database(QObject *parent)
 	createAudioFilesTable();
 	createShortcutsTable();
 	createCataloguesTable();
+	createChosenDevicesTable();
 }
 
 Database::~Database()
@@ -85,13 +86,13 @@ int Database::containsAudioFile(QString filepath)
 	return audioFileID;
 }
 
-void Database::saveCatalogues(const QList<QList<int>> & catalogues)
+void Database::saveCatalogues(const QList<Catalogue> & catalogues)
 {
 	clearCatalogues();
 
 	sqlite3_exec(database, "BEGIN TRANSACTION;", nullptr, nullptr, nullptr);
 
-	const char * saveCataloguesQuery = "INSERT INTO Catalogues (id, audioIDs) VALUES (?,?);";
+	const char * saveCataloguesQuery = "INSERT INTO Catalogues (id, catalogueName, audioIDs) VALUES (?,?,?);";
 	sqlite3_stmt * statement = nullptr;
 
 	int result = sqlite3_prepare(database, saveCataloguesQuery, -1, &statement, nullptr);
@@ -103,7 +104,7 @@ void Database::saveCatalogues(const QList<QList<int>> & catalogues)
 	{
 		QJsonArray audioFiles;
 		
-		for (int audioFileID : catalogues[catalogueIndex])
+		for (int audioFileID : catalogues[catalogueIndex].audioFilesID)
 			audioFiles.push_back(audioFileID);
 
 		if (audioFiles.isEmpty())
@@ -112,7 +113,8 @@ void Database::saveCatalogues(const QList<QList<int>> & catalogues)
 		QString json = QJsonDocument(audioFiles).toJson(QJsonDocument::Compact);
 
 		sqlite3_bind_int(statement, 1, catalogueIndex);
-		sqlite3_bind_text(statement, 2, json.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+		sqlite3_bind_text(statement, 2, catalogues[catalogueIndex].name.toStdString().c_str(), -1, SQLITE_TRANSIENT);
+		sqlite3_bind_text(statement, 3, json.toStdString().c_str(), -1, SQLITE_TRANSIENT);
 
 		int stepResult = sqlite3_step(statement);
 
@@ -128,11 +130,11 @@ void Database::saveCatalogues(const QList<QList<int>> & catalogues)
 	sqlite3_exec(database, "COMMIT;", nullptr, nullptr, nullptr);
 }
 
-QList<QList<int>> Database::loadCatalogues()
+QList<Catalogue> Database::loadCatalogues()
 {
-	QList<QList<int>> result;
+	QList<Catalogue> result;
 
-	const char * queryText = "SELECT audioIDs FROM Catalogues ORDER BY id;";
+	const char * queryText = "SELECT audioIDs, catalogueName FROM Catalogues ORDER BY id;";
 	sqlite3_stmt * statement = nullptr;
 
 	if (sqlite3_prepare(database, queryText, -1, &statement, nullptr) != SQLITE_OK)
@@ -140,13 +142,18 @@ QList<QList<int>> Database::loadCatalogues()
 
 	while (sqlite3_step(statement) == SQLITE_ROW)
 	{
+		Catalogue catalogue(result.count());
+
 		QString json = reinterpret_cast<const char *>(sqlite3_column_text(statement, 0));
 		QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
 		QJsonArray array = doc.array();
 
-		QList<int> catalogue;
 		for (auto value : array)
-			catalogue.append(value.toInt());
+			catalogue.audioFilesID.append(value.toInt());
+
+		QString name = reinterpret_cast<const char *>(sqlite3_column_text(statement, 1));
+
+		catalogue.name = name;
 
 		result.append(catalogue);
 	}
@@ -239,6 +246,55 @@ QList<QHash<Shortcut, int>> Database::loadShortcuts()
 	return catalogues;
 }
 
+void Database::saveChosenDevices(int microphoneIndex, int headphoneIndex)
+{
+	clearChosenDevices();
+
+	const char * saveDevicesQuery = "INSERT INTO Devices (microphone, headphone) VALUES (?,?)";
+	sqlite3_stmt * statement = nullptr;
+	int result = SQLITE_OK;
+
+	result = sqlite3_prepare(database, saveDevicesQuery, -1, &statement, nullptr);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	sqlite3_bind_int(statement, 1, microphoneIndex);
+	sqlite3_bind_int(statement, 2, headphoneIndex);
+
+	result = sqlite3_step(statement);
+
+	if (result != SQLITE_DONE)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	sqlite3_finalize(statement);
+}
+
+QPair<int, int> Database::loadChosenDevices()
+{
+	QPair<int,int> chosenDevices(-1,-1);
+
+	const char * loadDevicesQuery = "SELECT * FROM Devices";
+	sqlite3_stmt * statement = nullptr;
+
+	int result = sqlite3_prepare(database, loadDevicesQuery, -1, &statement, nullptr);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(sqlite3_errmsg(database));
+
+	result = sqlite3_step(statement);
+
+	if (result == SQLITE_ROW)
+	{
+		chosenDevices.first = sqlite3_column_int(statement, 0);
+		chosenDevices.second = sqlite3_column_int(statement, 1);
+	}
+
+	sqlite3_finalize(statement);
+
+	return chosenDevices;
+}
+
 
 int Database::saveAudioFile(const AudioFile & audiofile)
 {
@@ -301,6 +357,13 @@ void Database::clearCatalogues()
 	sqlite3_exec(database, clearCataloguesQuery, nullptr, nullptr, nullptr);
 }
 
+void Database::clearChosenDevices()
+{
+	const char * clearDevicesQuery = "DELETE FROM Devices;";
+
+	sqlite3_exec(database, clearDevicesQuery, nullptr, nullptr, nullptr);
+}
+
 void Database::createAudioFilesTable()
 {
 	const char * openDatabasequery = "CREATE TABLE IF NOT EXISTS AudioFile"
@@ -339,10 +402,24 @@ void Database::createCataloguesTable()
 {
 	const char * createCataloguesTable = "CREATE TABLE IF NOT EXISTS Catalogues"
 		"(id INTEGER,"
+		"catalogueName TEXT,"
 		"audioIDs TEXT); ";
 
 	char * errorMessage = nullptr;
 	int result = sqlite3_exec(database, createCataloguesTable, nullptr, nullptr, &errorMessage);
+
+	if (result != SQLITE_OK)
+		throw std::runtime_error(errorMessage);
+}
+
+void Database::createChosenDevicesTable()
+{
+	const char * createDevicesTable = "CREATE TABLE IF NOT EXISTS Devices"
+		"(microphone INTEGER,"
+		"headphone INTEGER);";
+
+	char * errorMessage = nullptr;
+	int result = sqlite3_exec(database, createDevicesTable, nullptr, nullptr, &errorMessage);
 
 	if (result != SQLITE_OK)
 		throw std::runtime_error(errorMessage);

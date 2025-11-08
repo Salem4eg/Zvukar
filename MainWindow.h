@@ -7,14 +7,20 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QFileDialog>
+#include <QFrame>
 #include <QLabel>
+#include <QSlider>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <QGraphicsDropShadowEffect>
 #include "MP3Decoder.h"
 #include "AudioPlayer.h"
 #include "AudioButton.h"
 #include "Database.h"
 #include "Resampler.h"
 #include "Hotkeys.h"
-#include <QMessageBox>
+#include "Settings.h"
+#include <QFontDatabase>
 
 class MainWindow : public QMainWindow
 {
@@ -32,23 +38,39 @@ public slots:
     void replayAudio();
     void removeShortcut(int audioFileID);
     void setCatalogue(int catalogueIndex);
+    //void setCurrentAudioPlaying(int audioFileID);
+
 private:
     MP3Decoder decoder;
     AudioPlayer audioPlayer;
 
     bool isPlaying;
     bool isChangingToAnotherAudio;
+    bool isAudioEnded;
     int currentAudioPlayingID;
     int currentCatalogue;
+    bool isMicrophoneMuted;
+    bool isHeadphonesMuted;
+
+    int reservedForWidgetHeight;
+    int maxHeightForCataloguesWidget;
 
     QHash<int, AudioFile> audioFiles;
     // Список каталогів, що зберігають адресу аудіо-кнопки та ідентифікатор аудіо-файлу, який асоціюється з цією кнопкою
     QList<QHash<int, AudioButton*>> audioButtons;
-    QList<QList<int>> audioFilesIDCatalogues;
+    QList<Catalogue> audioFilesIDCatalogues;
     QHash<int, int> audioFilesCounter;
+    QList<QWidget *> catalogueWidgets;
     QList<QVBoxLayout *> catalogueLayouts;
+    QVBoxLayout * cataloguesLayout;
+    QScrollArea * catalogueAudios;
+    QScrollArea * catalogueButtonsArea;
+    QList<QPushButton*> catalogueButtons;
+    QWidget * cataloguesWidget;
+    QWidget * leftWidget;
     QStackedWidget * catalogues;
-    QHBoxLayout * cataloguesButtonLayout;
+    QPushButton * toggleAudio;
+    Settings * settingsWidget;
 
     Database database;
     Resampler resampler;
@@ -62,6 +84,8 @@ private slots:
     // Повертає ідентифікатор аудіофайлу. Поверне -1 при невдалому збережені в базу даних
     int addAudioFile(QString filepath);
 
+    void getAudioFromFileDialog();
+
     void registerHotkey(const Shortcut& shortcut, int audioFileID, int catalogue);
 
     void showError(QString error);
@@ -72,15 +96,25 @@ private slots:
 
     bool confirmShortcutReplacement(const Shortcut & shortcut, int audioFileID, int catalogue);
 
-    void addCatalogue();
+    void addCatalogue(QString catalogueName = "");
+    void deleteCatalogue();
+    bool renameCatalogue();
 
     void loadCatalogues();
     void loadShortcuts();
     void loadAudioFiles();
+    void loadChosenDevices();
 
     void increaseCounter(int audioFileID);
     void decreaseCounter(int audioFileID);
 
     int addOrGetAudioFileID(QString filepath);
+
+    // Прибрає розтягування у кінці макета, щоб додати новий каталог
+    void removeCataloguesLayoutStretch();
+
+    void invalidChosenDevices();
+
+    QGraphicsDropShadowEffect * getDropShadowEffect();
 };
 

@@ -6,8 +6,9 @@
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QFileInfo>
-#include "MyKeySequenceEdit.h"
 #include <QLineEdit>
+#include <QGraphicsDropShadowEffect>
+#include "MyKeySequenceEdit.h"
 #include "Structures.h"
 
 class AudioButton : public QWidget
@@ -38,10 +39,12 @@ protected:
 private:
 	QLabel * audioName;
 	QPushButton * removeAudio;
+	QPushButton * removeShortcutButton;
 	MyKeySequenceEdit * keySequenceEdit;
 	int m_audioFileID;
 	int m_catalogue;
 
 	QString getFilename(QString filepath);
+	QGraphicsDropShadowEffect * getDropShadowEffect();
 };
 

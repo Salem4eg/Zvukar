@@ -1,7 +1,7 @@
 ﻿#include "AudioPlayer.h"
 
 AudioPlayer::AudioPlayer(QObject *parent)
-	: QObject(parent), supportedHz(48000)
+	: QObject(parent), supportedHz(48000), volume(1)
 {
 	Pa_Initialize();
 	// microphoneIndex та headphonesIndex треба обирати на першому запуску програми, а також має бути можливість обирати в налаштуваннях програми
@@ -14,17 +14,16 @@ AudioPlayer::AudioPlayer(QObject *parent)
 		auto hostIndex = deviceInfo->hostApi;
 		auto host = Pa_GetHostApiInfo(hostIndex);
 
-		qDebug() << deviceInfo->name << " " << host->name;
+		qDebug() << i << " " << deviceInfo->name << " " << host->name << " " << deviceInfo->maxOutputChannels << " " << deviceInfo->maxInputChannels;
 	}
 
-	setMicrophoneDevice(0); // Цього бути немає
-	setHeadphonesDevice(1);
+	microphoneIndex = -1;
+	headphonesIndex = -1;
 
 	microphoneContext.player = this;
 	microphoneContext.streamId = 0;
 	headphonesContext.player = this;
 	headphonesContext.streamId = 1;
-
 }
 
 AudioPlayer::~AudioPlayer()
@@ -56,8 +55,11 @@ void AudioPlayer::setAudio(AudioData & audioData)
 
 void AudioPlayer::replay()
 {
+	prepareStreams();
+
 	microphoneAudioData.position = 0;
 	headphonesAudioData.position = 0;
+
 	play();
 }
 
@@ -86,6 +88,11 @@ void AudioPlayer::stop()
 	}
 }
 
+void AudioPlayer::setVolume(int value)
+{
+	volume = value / 100.f;
+}
+
 void AudioPlayer::setCurrentFilename(std::string & filename)
 {
 	currentFilename = filename;
@@ -94,6 +101,31 @@ void AudioPlayer::setCurrentFilename(std::string & filename)
 std::string AudioPlayer::getCurrentFilename()
 {
 	return currentFilename;
+}
+
+void AudioPlayer::muteMicrophone(bool mute)
+{
+	microphoneMuteState = mute;
+}
+
+void AudioPlayer::muteHeadphones(bool mute)
+{
+	headphonesMuteState = mute;
+}
+
+bool AudioPlayer::isMicrophoneMuted()
+{
+	return microphoneMuteState;
+}
+
+bool AudioPlayer::isHeadphonesMuted()
+{
+	return headphonesMuteState;
+}
+
+bool AudioPlayer::isValidChosenDevices()
+{
+	return microphoneIndex != -1 && headphonesIndex != -1;
 }
 
 bool AudioPlayer::isValidDevice(PaDeviceIndex deviceIndex)
@@ -198,12 +230,13 @@ int AudioPlayer::paCallback(const void * inputBuffer, void * outputBuffer,
 {
 	auto streamContext = static_cast<StreamContext *>(userData);
 	
+	auto player = streamContext->player;
 	AudioData * data;
 
 	if (streamContext->streamId == 0) // microphoneStream
-		data = &streamContext->player->microphoneAudioData;
+		data = &player->microphoneAudioData;
 	else // headphonesStream
-		data = &streamContext->player->headphonesAudioData;
+		data = &player->headphonesAudioData;
 
 
 	auto out = static_cast<float *>(outputBuffer);
@@ -213,25 +246,37 @@ int AudioPlayer::paCallback(const void * inputBuffer, void * outputBuffer,
 		for (int c = 0; c < data->channels; c++)
 		{
 			if (data->position < data->samples.size())
-				*out++ = data->samples[data->position++] * 0.1;
+			{
+				if (streamContext->streamId == 0 && player->isMicrophoneMuted()
+					|| streamContext->streamId == 1 && player->isHeadphonesMuted())
+				{
+					*out++ = 0.0f;
+					data->position++;
+				}
+				else
+					*out++ = data->samples[data->position++] * player->volume * 0.2;
+			}
 			else
 				*out++ = 0.0f;
 		}
 	}
 
 	if (data->position >= data->samples.size())
+	{
+		emit player->audioEnded();
 		return paComplete;
+	}
 
 	return paContinue;
 }
 
-void AudioPlayer::onFinishedAudio(void * streamContext)
+void AudioPlayer::onStoppedStream(void * streamContext)
 {
 	auto * context = static_cast<StreamContext *>(streamContext);
 
 	QMetaObject::invokeMethod(context->player, [context]()
 		{
-			emit context->player->audioEnded();
+			emit context->player->streamStopped();
 		}, Qt::QueuedConnection);
 }
 
@@ -253,5 +298,5 @@ void AudioPlayer::prepareStreams()
 	setMicrophoneStream(microphoneParameters);
 	setHeadphonesStream(headphonesParameters);
 
-	Pa_SetStreamFinishedCallback(microphoneStream, AudioPlayer::onFinishedAudio);
+	Pa_SetStreamFinishedCallback(microphoneStream, AudioPlayer::onStoppedStream);
 }

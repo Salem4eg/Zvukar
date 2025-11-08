@@ -3,6 +3,18 @@
 #include <QKeySequence>
 #include <Windows.h>
 
+struct Catalogue
+{
+    int id;
+    QString name;
+    QList<int> audioFilesID;
+
+    Catalogue(int catalogueID) : id(catalogueID)
+    {
+
+    }
+};
+
 // Для PortAudio в AudioPlayer
 struct AudioData
 {

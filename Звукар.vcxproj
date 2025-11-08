@@ -117,6 +117,7 @@
     <ClCompile Include="MP3Decoder.cpp" />
     <ClCompile Include="MyKeySequenceEdit.cpp" />
     <ClCompile Include="Resampler.cpp" />
+    <ClCompile Include="Settings.cpp" />
     <ClCompile Include="SQLite\sqlite3.c" />
     <QtRcc Include="MainWindow.qrc" />
     <QtMoc Include="MainWindow.h" />
@@ -133,8 +134,16 @@
     <QtMoc Include="Resampler.h" />
     <QtMoc Include="Hotkeys.h" />
     <QtMoc Include="MyKeySequenceEdit.h" />
+    <QtMoc Include="Settings.h" />
+    <ClInclude Include="resource.h" />
     <ClInclude Include="SQLite\sqlite3.h" />
     <ClInclude Include="Structures.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Звукар.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Images\icon.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
