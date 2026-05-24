@@ -20,7 +20,10 @@ public slots:
 	// Звідки чутимуть аудіофайл
 	void setHeadphonesDevice(PaDeviceIndex index);
 
-	void setAudio(AudioData & audioData);
+	void clearAudio();
+	void addPartOfAudio(const QList<float>& new_samples);
+	void setAudio(const AudioData & audioData);
+	void setAudioParameters(const AudioData& audioData);
 	void replay();
 	void play();
 	void stop();
@@ -63,6 +66,7 @@ private:
 
 	bool microphoneMuteState;
 	bool headphonesMuteState;
+
 
 	bool isValidDevice(PaDeviceIndex deviceIndex);
 

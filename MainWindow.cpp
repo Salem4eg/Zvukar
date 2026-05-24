@@ -284,6 +284,7 @@ MainWindow::MainWindow(QWidget *parent)
                 toggleAudio->setIcon(QIcon("Images/play.png"));
             }
         });
+    connect(&resampler, &Resampler::partResampled, this, &MainWindow::onPartResampled);
     connect(&hotkeys, &Hotkeys::Activated, this, &MainWindow::playOrStopAudio);
 
     settingsWidget = new Settings(this);
@@ -528,20 +529,54 @@ void MainWindow::initializeHotkeys()
     qApp->installNativeEventFilter(&hotkeys);
 }
 
+void MainWindow::onPartResampled()
+{
+    // Зміна частот дорога операція, тому аудіо оброблюється і подається по одній секунді до плеєра
+
+	if (!isPlaying)
+		return;
+
+    auto resampledPart = resampler.takeResampledPart();
+
+    // Сигнал partResampled може опрацюватись після того, як очиститься буфер ресемплера і до того, як 
+    // обробиться нове аудіо
+	if (resampledPart.empty())
+		return;
+
+    audioPlayer.addPartOfAudio(resampledPart);
+
+    if (!asyncAudioPlaying)
+    {
+        asyncAudioPlaying = true;
+        audioPlayer.play();
+    }
+}
+
 void MainWindow::playAudio(QString filepath)
 {
-    isPlaying = true;
-    isAudioEnded = false;
+    // Якщо прийшло нове аудіо, доки минуле обробляється, то треба зупиняти обробку
+    resampler.stopResampling();
+
     toggleAudio->setIcon(QIcon("Images/pause.png"));
+
+    qDebug() << "-----Decoding audiofile:";
+    startDebugTimer();
 
     decoder.decodeFile(filepath);
     auto audioData = decoder.getAudioData();
 
-    resampler.resampleAudio(audioData);
+    stopDebugTimer();
 
-    audioPlayer.setAudio(audioData);
+    if (asyncAudioPlaying)
+        asyncAudioPlaying = false;
 
-    audioPlayer.play();
+    isPlaying = true;
+    isAudioEnded = false;
+    // Виставлення параметрів обов'язково має бути швидше, до використання ресемплера
+    // він може видати дані й запустити плеєр, доки плеєр ще не готовий
+    audioPlayer.setAudioParameters(audioData);
+    resampler.resampleByParts(audioData);
+
 }
 
 QString MainWindow::getFilename(QString filepath)
@@ -802,4 +837,18 @@ QGraphicsDropShadowEffect * MainWindow::getDropShadowEffect()
     shadow->setOffset(0, 2);
 
     return shadow;
+}
+
+void MainWindow::startDebugTimer()
+{
+    timer.start();
+}
+
+void MainWindow::stopDebugTimer()
+{
+    auto time_elapsed = timer.elapsed();
+    int time_elapsed_sec = time_elapsed / 1000;
+    int ms_remaining = time_elapsed % 1000;
+
+    qDebug() << "-----Time: " << time_elapsed_sec << "s " << ms_remaining << "ms";
 }

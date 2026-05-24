@@ -22,6 +22,9 @@
 #include "Settings.h"
 #include <QFontDatabase>
 
+// Debugging
+#include <QElapsedTimer>
+
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -51,6 +54,8 @@ private:
     int currentCatalogue;
     bool isMicrophoneMuted;
     bool isHeadphonesMuted;
+
+    bool asyncAudioPlaying = false;
 
     int reservedForWidgetHeight;
     int maxHeightForCataloguesWidget;
@@ -84,6 +89,8 @@ private slots:
     // Повертає ідентифікатор аудіофайлу. Поверне -1 при невдалому збережені в базу даних
     int addAudioFile(QString filepath);
 
+	void onPartResampled();
+
     void getAudioFromFileDialog();
 
     void registerHotkey(const Shortcut& shortcut, int audioFileID, int catalogue);
@@ -116,5 +123,11 @@ private slots:
     void invalidChosenDevices();
 
     QGraphicsDropShadowEffect * getDropShadowEffect();
+
+    // DEBUG
+private:
+    QElapsedTimer timer;
+    void startDebugTimer();
+    void stopDebugTimer();
 };
 

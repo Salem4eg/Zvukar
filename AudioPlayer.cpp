@@ -4,7 +4,6 @@ AudioPlayer::AudioPlayer(QObject *parent)
 	: QObject(parent), supportedHz(48000), volume(1)
 {
 	Pa_Initialize();
-	// microphoneIndex та headphonesIndex треба обирати на першому запуску програми, а також має бути можливість обирати в налаштуваннях програми
 
 	int deviceCount = Pa_GetDeviceCount();
 	
@@ -17,6 +16,7 @@ AudioPlayer::AudioPlayer(QObject *parent)
 		qDebug() << i << " " << deviceInfo->name << " " << host->name << " " << deviceInfo->maxOutputChannels << " " << deviceInfo->maxInputChannels;
 	}
 
+	// microphoneIndex та headphonesIndex треба обирати на першому запуску програми, а є можливість обирати в налаштуваннях програми
 	microphoneIndex = -1;
 	headphonesIndex = -1;
 
@@ -43,7 +43,26 @@ void AudioPlayer::setHeadphonesDevice(PaDeviceIndex index)
 		headphonesIndex = index;
 }
 
-void AudioPlayer::setAudio(AudioData & audioData)
+void AudioPlayer::clearAudio()
+{
+	microphoneAudioData = AudioData();
+	headphonesAudioData = AudioData();
+
+}
+
+void AudioPlayer::addPartOfAudio(const QList<float>& new_samples)
+{
+	int capacity = microphoneAudioData.samples.capacity();
+
+	if (microphoneAudioData.samples.size() + new_samples.size() > capacity)
+	{
+		throw std::runtime_error("Переміщення внутрішнього буферу. Таке не можна!");
+	}
+	microphoneAudioData.samples.append(new_samples);
+	headphonesAudioData.samples.append(new_samples);
+}
+
+void AudioPlayer::setAudio(const AudioData & audioData)
 {
 	stop();
 
@@ -53,8 +72,32 @@ void AudioPlayer::setAudio(AudioData & audioData)
 	prepareStreams();
 }
 
+void AudioPlayer::setAudioParameters(const AudioData& audioData)
+{
+	stop();
+
+	qDebug() << "-----SetAudioParameters()";
+
+	int reserveSize = audioData.samples.size() * supportedHz / audioData.hz + 1;
+	// Семпли будуть додані пізніше, коли Resampler їх обробить
+	microphoneAudioData.channels = audioData.channels;
+	microphoneAudioData.hz = supportedHz;
+	microphoneAudioData.samples.clear();
+	microphoneAudioData.samples.reserve(reserveSize);
+	microphoneAudioData.position = 0;
+
+	headphonesAudioData.channels = audioData.channels;
+	headphonesAudioData.hz = supportedHz;
+	headphonesAudioData.samples.clear();
+	headphonesAudioData.samples.reserve(reserveSize);
+	headphonesAudioData.position = 0;
+
+	prepareStreams();
+}
+
 void AudioPlayer::replay()
 {
+	qDebug() << "-----Replay(), sample size: " << microphoneAudioData.samples.size();
 	prepareStreams();
 
 	microphoneAudioData.position = 0;
@@ -65,7 +108,13 @@ void AudioPlayer::replay()
 
 void AudioPlayer::play()
 {
-	Pa_StartStream(microphoneStream);
+	qDebug() << "-----Play(), sample size: " << microphoneAudioData.samples.size();
+	auto error = Pa_StartStream(microphoneStream);
+	if (error != paNoError)
+	{
+		std::string error_str = "Не вийшло запустити потік для віртуального мікрофона" + std::to_string(error) + "\n";
+		throw std::exception(error_str.c_str());
+	}
 	Pa_StartStream(headphonesStream);
 }
 
